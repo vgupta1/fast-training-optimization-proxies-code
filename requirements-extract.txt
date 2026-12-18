@@ -1,0 +1,8 @@
+# To download the raw data and rebuild radiation/instance (Python 3.12). Not needed on CARC.
+portpy==1.2.1
+huggingface_hub
+cvxpy==1.9.4
+h5py==3.16.0
+numpy==2.5.5
+scikit-image==0.26.0
+scipy==1.18.1

@@ -8,10 +8,13 @@
 ## Radiation
 
 `radiation/instance/` is a compact instance (40 MB) built from one PortPy patient, Lung_Patient_2, without
-down-sampling: 6,004 beamlets and 386,584 voxels. To rebuild it from the raw data (Python >= 3.12, `portpy==1.2.1`):
+down-sampling: 6,004 beamlets and 386,584 voxels. The experiments need only this folder. To rebuild it from the
+raw data (Python 3.12; 3.2 GB download, not stored in this repo):
 
+    pip install -r requirements-extract.txt
     cd radiation
-    python scripts/extract_instance.py --data-dir <portpy_data>/data --out instance
+    python scripts/download_data.py --out portpy_data
+    python scripts/extract_instance.py --data-dir portpy_data/data --out instance
 
 `radproxy/instance.py` holds the thresholds, h and its gradient; `radproxy/solve.py` is the CVXPY model.
 `scripts/solve_draws.py` solves at random draws of lambda; `scripts/summarize_draws.py` reports solve times,
