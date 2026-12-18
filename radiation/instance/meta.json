@@ -1,0 +1,411 @@
+{
+ "patient": "Lung_Patient_2",
+ "protocol": "Lung_2Gy_30Fx",
+ "voxels": 386585,
+ "beamlets": 6004,
+ "nnz": 8541531,
+ "beam_ids": [
+  0,
+  37,
+  42,
+  48,
+  54,
+  60,
+  66
+ ],
+ "beamlets_per_beam": [
+  859,
+  855,
+  869,
+  827,
+  825,
+  889,
+  880
+ ],
+ "num_fractions": 30,
+ "num_rows": 155,
+ "num_cols": 376,
+ "structures": {
+  "GTV": {
+   "voxels": 15305,
+   "nnz": 1361412,
+   "fraction_in_grid": 1.0
+  },
+  "PTV": {
+   "voxels": 30755,
+   "nnz": 2784609,
+   "fraction_in_grid": 1.0
+  },
+  "ESOPHAGUS": {
+   "voxels": 1916,
+   "nnz": 43124,
+   "fraction_in_grid": 0.6151774
+  },
+  "HEART": {
+   "voxels": 44181,
+   "nnz": 853007,
+   "fraction_in_grid": 0.999940753
+  },
+  "LUNG_L": {
+   "voxels": 56281,
+   "nnz": 482527,
+   "fraction_in_grid": 0.68999213
+  },
+  "LUNG_R": {
+   "voxels": 53300,
+   "nnz": 2706764,
+   "fraction_in_grid": 0.669604957
+  },
+  "CORD": {
+   "voxels": 1622,
+   "nnz": 26229,
+   "fraction_in_grid": 0.4539379
+  },
+  "SKIN": {
+   "voxels": 36776,
+   "nnz": 451114,
+   "fraction_in_grid": 1.0
+  },
+  "BODY": {
+   "voxels": 386584,
+   "nnz": 8541531,
+   "fraction_in_grid": 0.51612103
+  },
+  "LUNGS_NOT_GTV": {
+   "voxels": 106941,
+   "nnz": 2923333,
+   "fraction_in_grid": 0.6580953522277206
+  },
+  "RIND_0": {
+   "voxels": 15030,
+   "nnz": 1096000,
+   "fraction_in_grid": 1.0
+  },
+  "RIND_1": {
+   "voxels": 16531,
+   "nnz": 893245,
+   "fraction_in_grid": 1.0
+  },
+  "RIND_2": {
+   "voxels": 88673,
+   "nnz": 2040976,
+   "fraction_in_grid": 0.9940298784251701
+  },
+  "RIND_3": {
+   "voxels": 68581,
+   "nnz": 998796,
+   "fraction_in_grid": 0.5775324337232828
+  },
+  "RIND_4": {
+   "voxels": 188669,
+   "nnz": 1632395,
+   "fraction_in_grid": 0.34303263788210986
+  }
+ },
+ "opt_params": {
+  "prescription_gy": 60,
+  "objective_functions": [
+   {
+    "type": "quadratic-overdose",
+    "structure_name": "PTV",
+    "weight": 10000,
+    "dose_gy": "prescription_gy"
+   },
+   {
+    "type": "quadratic-underdose",
+    "structure_name": "PTV",
+    "weight": 100000,
+    "dose_gy": "prescription_gy"
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "CORD",
+    "weight": 10
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "ESOPHAGUS",
+    "weight": 20
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "HEART",
+    "weight": 20
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "LUNG_L",
+    "weight": 10
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "LUNG_R",
+    "weight": 10
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "LUNGS_NOT_GTV",
+    "structure_def": "(LUNG_L | LUNG_R) - GTV",
+    "weight": 10
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "RIND_0",
+    "structure_def": "(PTV+5) - PTV",
+    "weight": 5
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "RIND_1",
+    "structure_def": "(PTV+10) - (PTV + 5)",
+    "weight": 5
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "RIND_2",
+    "structure_def": "(PTV+30) - (PTV + 10)",
+    "weight": 3
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "RIND_3",
+    "structure_def": "(PTV+50) - (PTV + 30)",
+    "weight": 3
+   },
+   {
+    "type": "quadratic",
+    "structure_name": "RIND_4",
+    "structure_def": "(PTV + inf) - (PTV + 50)",
+    "weight": 3
+   },
+   {
+    "type": "smoothness-quadratic",
+    "weight": 100
+   }
+  ],
+  "constraints": [
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "RIND_0",
+     "structure_def": "(PTV+5) - PTV"
+    },
+    "constraints": {
+     "limit_dose_gy": "1.1*prescription_gy"
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "RIND_1",
+     "structure_def": "(PTV+10) - (PTV + 5)"
+    },
+    "constraints": {
+     "limit_dose_gy": "1.05*prescription_gy"
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "RIND_2",
+     "structure_def": "(PTV+30) - (PTV + 10)"
+    },
+    "constraints": {
+     "limit_dose_gy": "0.9*prescription_gy"
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "RIND_3",
+     "structure_def": "(PTV+50) - (PTV + 30)"
+    },
+    "constraints": {
+     "limit_dose_gy": "0.85*prescription_gy"
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "RIND_4",
+     "structure_def": "(PTV + inf) - (PTV + 50)"
+    },
+    "constraints": {
+     "limit_dose_gy": "0.75*prescription_gy"
+    }
+   }
+  ]
+ },
+ "clinical_criteria": {
+  "disease_site": "Lung",
+  "protocol_name": "Lung_Default_2Gy_30Fr",
+  "pres_per_fraction_gy": 2,
+  "num_of_fractions": 30,
+  "criteria": [
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "GTV",
+     "weight": 50
+    },
+    "constraints": {
+     "limit_dose_gy": 69,
+     "goal_dose_gy": 66
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "PTV",
+     "weight": 50
+    },
+    "constraints": {
+     "limit_dose_gy": 69,
+     "goal_dose_gy": 66
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "ESOPHAGUS"
+    },
+    "constraints": {
+     "limit_dose_gy": 66
+    }
+   },
+   {
+    "type": "mean_dose",
+    "parameters": {
+     "structure_name": "ESOPHAGUS",
+     "weight": 50
+    },
+    "constraints": {
+     "limit_dose_gy": 34,
+     "goal_dose_gy": 21
+    }
+   },
+   {
+    "type": "dose_volume_V",
+    "parameters": {
+     "structure_name": "ESOPHAGUS",
+     "dose_gy": 60
+    },
+    "constraints": {
+     "limit_volume_perc": 17
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "HEART"
+    },
+    "constraints": {
+     "limit_dose_gy": 66
+    }
+   },
+   {
+    "type": "mean_dose",
+    "parameters": {
+     "structure_name": "HEART",
+     "weight": 50
+    },
+    "constraints": {
+     "limit_dose_gy": 27,
+     "goal_dose_gy": 20
+    }
+   },
+   {
+    "type": "dose_volume_V",
+    "parameters": {
+     "structure_name": "HEART",
+     "dose_gy": 30
+    },
+    "constraints": {
+     "limit_volume_perc": 50
+    }
+   },
+   {
+    "type": "dose_volume_V",
+    "parameters": {
+     "structure_name": "HEART",
+     "dose_gy": 30,
+     "weight": 50
+    },
+    "constraints": {
+     "goal_volume_perc": 48
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "LUNG_L"
+    },
+    "constraints": {
+     "limit_dose_gy": 66
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "LUNG_R"
+    },
+    "constraints": {
+     "limit_dose_gy": 66
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "CORD",
+     "weight": 50
+    },
+    "constraints": {
+     "limit_dose_gy": 50,
+     "goal_dose_gy": 48
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "SKIN"
+    },
+    "constraints": {
+     "limit_dose_gy": 60
+    }
+   },
+   {
+    "type": "max_dose",
+    "parameters": {
+     "structure_name": "LUNGS_NOT_GTV",
+     "structure_def": "(LUNG_L | LUNG_R) - GTV"
+    },
+    "constraints": {
+     "limit_dose_gy": 66
+    }
+   },
+   {
+    "type": "mean_dose",
+    "parameters": {
+     "structure_name": "LUNGS_NOT_GTV",
+     "structure_def": "(LUNG_L | LUNG_R) - GTV",
+     "weight": 50
+    },
+    "constraints": {
+     "limit_dose_gy": 21,
+     "goal_dose_gy": 20
+    }
+   },
+   {
+    "type": "dose_volume_V",
+    "parameters": {
+     "structure_name": "LUNGS_NOT_GTV",
+     "structure_def": "(LUNG_L | LUNG_R) - GTV",
+     "dose_gy": 20
+    },
+    "constraints": {
+     "limit_volume_perc": 37
+    }
+   }
+  ]
+ }
+}

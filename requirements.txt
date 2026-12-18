@@ -1,0 +1,4 @@
+cvxpy==1.9.4
+gurobipy==11.0.2
+numpy==2.2.6
+scipy==1.15.3
