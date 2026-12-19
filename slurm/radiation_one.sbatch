@@ -14,4 +14,5 @@
 set -e
 source slurm/modules.sh
 source $HOME/envs/optproxies/bin/activate
-python -u radiation/scripts/solve_draws.py --only 0
+cd radiation
+python -u -m scripts.solve_draws --only 0

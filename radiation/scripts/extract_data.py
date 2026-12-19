@@ -1,4 +1,4 @@
-"""Extract a compact optimization instance from a PortPy patient.
+"""Extract a compact dataset from a PortPy patient.
 
 Runs on a machine with PortPy and the raw data. Writes to --out:
   D.npz            sparse dose-influence matrix (voxels x beamlets), dose in Gy PER FRACTION
@@ -7,7 +7,7 @@ Runs on a machine with PortPy and the raw data. Writes to --out:
   meta.json        sizes, coverage of the dose grid, PortPy's objective weights and clinical criteria
 
 Nothing is down-sampled. Usage:
-  python scripts/extract_instance.py --data-dir ../portpy_data/data --patient Lung_Patient_2 --out instance
+  python -m scripts.extract_data --data-dir portpy_data/data
 """
 import argparse
 import json
@@ -24,7 +24,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data-dir", required=True)
     ap.add_argument("--patient", default="Lung_Patient_2")
-    ap.add_argument("--out", default="instance")
+    ap.add_argument("--out", default="data")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
 

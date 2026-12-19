@@ -1,7 +1,7 @@
 """Download the raw PortPy files for one patient (3.2 GB) from Hugging Face, at a fixed version.
 
 Gets the patient-level files and the clinical planner's beams only.
-  python scripts/download_data.py --out portpy_data
+  python -m scripts.download_data
 """
 import argparse
 

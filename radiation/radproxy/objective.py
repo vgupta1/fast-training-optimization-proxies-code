@@ -1,0 +1,141 @@
+"""The radiation therapy objective h(x, lambda), its parameters, and the distribution of lambda.
+
+x      beamlet intensities (n = 6,004 of them), x >= 0
+D x    dose PER FRACTION in each voxel (the treatment has 30 fractions), as in PortPy
+lambda 16 dose thresholds, TOTAL dose in Gy; h divides them by the number of fractions
+
+h(x, lambda) = tumor underdose and overdose + organ doses + smoothness + ridge        (= h_0)
+             + one squared penalty per threshold for exceeding it
+"""
+import json
+
+import numpy as np
+import scipy.sparse as sp
+import torch
+
+PRESCRIPTION = 60.0  # tumor dose, total Gy
+WEIGHT = 1e5         # weight of every threshold penalty (PortPy's tumor underdose weight)
+RIDGE = 1e-6         # epsilon in (epsilon / 2) ||x||^2; PLACEHOLDER, to be chosen
+
+# (kind, structure, low, high): P_lambda draws each threshold uniformly from [low, high].
+# Goal-to-limit range where the protocol has a goal; limit +/- 10% otherwise.
+THRESHOLDS = [
+    ("max", "PTV", 66, 69),
+    ("max", "CORD", 48, 50),
+    ("mean", "ESOPHAGUS", 21, 34),
+    ("mean", "HEART", 20, 27),
+    ("mean", "LUNGS_NOT_GTV", 20, 21),
+    ("max", "ESOPHAGUS", 0.9 * 66, 1.1 * 66),
+    ("max", "HEART", 0.9 * 66, 1.1 * 66),
+    ("max", "LUNG_L", 0.9 * 66, 1.1 * 66),
+    ("max", "LUNG_R", 0.9 * 66, 1.1 * 66),
+    ("max", "LUNGS_NOT_GTV", 0.9 * 66, 1.1 * 66),
+    ("max", "SKIN", 0.9 * 60, 1.1 * 60),
+    ("max", "RIND_0", 0.9 * 66, 1.1 * 66),    # rings around the tumor, nearest first
+    ("max", "RIND_1", 0.9 * 63, 1.1 * 63),
+    ("max", "RIND_2", 0.9 * 54, 1.1 * 54),
+    ("max", "RIND_3", 0.9 * 51, 1.1 * 51),
+    ("max", "RIND_4", 0.9 * 45, 1.1 * 45),
+]
+NAMES = [f"{kind}_{s}" for kind, s, _, _ in THRESHOLDS]
+LOW = np.array([t[2] for t in THRESHOLDS], dtype=float)
+HIGH = np.array([t[3] for t in THRESHOLDS], dtype=float)
+
+
+def draw_lambdas(count, seed):
+    """Independent draws from P_lambda, one per row. With the same seed, a larger count only adds rows."""
+    return np.random.default_rng(seed).uniform(LOW, HIGH, size=(count, len(LOW)))
+
+
+def to_torch(A):
+    """SciPy CSR matrix -> PyTorch CSR matrix."""
+    return torch.sparse_csr_tensor(A.indptr, A.indices, A.data, size=A.shape)
+
+
+class SparseProduct(torch.autograd.Function):
+    """A @ X for a constant sparse A. Storing the transpose makes the backward pass fast."""
+
+    @staticmethod
+    def forward(ctx, X, A, At):
+        ctx.At = At
+        return A @ X
+
+    @staticmethod
+    def backward(ctx, G):
+        return ctx.At @ G, None, None
+
+
+class RadiationObjective:
+    def __init__(self, data_dir="data"):
+        meta = json.load(open(f"{data_dir}/meta.json"))
+        z = np.load(f"{data_dir}/structures.npz")
+        self.fractions = meta["num_fractions"]
+        self.p = PRESCRIPTION / self.fractions
+
+        # PortPy's weights.
+        terms = meta["opt_params"]["objective_functions"]
+        weight = {t["type"]: t["weight"] for t in terms if t["type"] != "quadratic"}
+        organ_weight = {t["structure_name"]: t["weight"] for t in terms if t["type"] == "quadratic"}
+        self.w_under = weight["quadratic-underdose"]
+        self.w_over = weight["quadratic-overdose"]
+
+        # Keep only the voxels that appear in some term, and renumber them.
+        # idx[s] = the rows of D in structure s.
+        structures = sorted(set(organ_weight) | {s for _, s, _, _ in THRESHOLDS})
+        keep = np.unique(np.concatenate([z["idx_" + s] for s in structures]))
+        self.idx = {s: np.searchsorted(keep, z["idx_" + s]) for s in structures}
+        self.D = sp.load_npz(f"{data_dir}/D.npz").tocsr()[keep]
+        self.m, self.n = self.D.shape
+
+        # Organ doses: sum_v organ_w[v] * dose_v^2.
+        self.organ_w = np.zeros(self.m)
+        for s, w in organ_weight.items():
+            self.organ_w[self.idx[s]] += w / len(self.idx[s])
+
+        # Smoothness: ||Q x||^2, with PortPy's separate weights for the two beamlet directions.
+        Qx, Qy = sp.load_npz(f"{data_dir}/Qx.npz"), sp.load_npz(f"{data_dir}/Qy.npz")
+        w = weight["smoothness-quadratic"]
+        Q = sp.vstack([np.sqrt(0.6 * w / meta["num_cols"]) * Qx,
+                       np.sqrt(0.4 * w / meta["num_rows"]) * Qy]).tocsr()
+        self.Q = Q[np.diff(Q.indptr) > 0]   # drop empty rows
+
+        # Mean dose of structure s = mean_row[s] @ dose[idx[s]]: volume-weighted over the whole
+        # structure, with zero dose in the part outside the dose grid.
+        self.mean_row = {}
+        for kind, s, _, _ in THRESHOLDS:
+            if kind == "mean":
+                v = z["vol_" + s]
+                self.mean_row[s] = v / v.sum() * meta["structures"][s]["fraction_in_grid"]
+
+        # PyTorch copies, used by loss().
+        self.t_D, self.t_Dt = to_torch(self.D), to_torch(self.D.T.tocsr())
+        self.t_Q, self.t_Qt = to_torch(self.Q), to_torch(self.Q.T.tocsr())
+        self.t_idx = {s: torch.from_numpy(i) for s, i in self.idx.items()}
+        self.t_organ_w = torch.from_numpy(self.organ_w)
+        self.t_mean_row = {s: torch.from_numpy(a) for s, a in self.mean_row.items()}
+
+    def over_thresholds(self, Y, lam):
+        """Yields, per threshold, (dose - lambda)_+ per fraction: (voxels or 1) x batch."""
+        for j, (kind, s, _, _) in enumerate(THRESHOLDS):
+            dose = Y[self.t_idx[s]]
+            if kind == "mean":
+                dose = self.t_mean_row[s][None, :] @ dose
+            yield torch.relu(dose - lam[:, j] / self.fractions)
+
+    def loss(self, X, lam):
+        """h for a batch of plans X (n x batch) at thresholds lam (batch x 16). Returns batch values."""
+        Y = SparseProduct.apply(X, self.t_D, self.t_Dt)
+        tumor = Y[self.t_idx["PTV"]]
+        h = (self.w_under * torch.relu(self.p - tumor).square().mean(0)
+             + self.w_over * torch.relu(tumor - self.p).square().mean(0)
+             + self.t_organ_w @ Y.square()
+             + SparseProduct.apply(X, self.t_Q, self.t_Qt).square().sum(0)
+             + RIDGE / 2 * X.square().sum(0))
+        for e in self.over_thresholds(Y, lam):
+            h = h + WEIGHT * e.square().mean(0)
+        return h
+
+    def max_excess(self, X, lam):
+        """Largest amount (total Gy) by which each plan exceeds each threshold: batch x 16, zero if none."""
+        Y = self.t_D @ X
+        return torch.stack([self.fractions * e.amax(0) for e in self.over_thresholds(Y, lam)], dim=1)

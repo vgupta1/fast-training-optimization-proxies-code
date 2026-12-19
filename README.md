@@ -5,33 +5,48 @@
   https://github.com/Cumberkid/learn-optimization-proxy.
 - `slurm/`: batch files for USC CARC.
 
+## Setup
+
+Python 3.11:
+
+    pip install -r requirements.txt
+
+The exact solves use Gurobi, which needs a license; `--solver CLARABEL` is a free, slower alternative.
+
 ## Radiation
 
-`radiation/instance/` is a compact instance (40 MB) built from one PortPy patient, Lung_Patient_2, without
-down-sampling: 6,004 beamlets and 386,584 voxels. The experiments need only this folder. To rebuild it from the
-raw data (Python 3.12; 3.2 GB download, not stored in this repo):
+Run every command from `radiation/`.
 
-    pip install -r requirements-extract.txt
-    cd radiation
-    python scripts/download_data.py --out portpy_data
-    python scripts/extract_instance.py --data-dir portpy_data/data --out instance
+| File | What it does |
+|---|---|
+| `data/` | One PortPy patient (Lung_Patient_2), 40 MB: 6,004 beamlets, 386,584 voxels, no down-sampling |
+| `radproxy/objective.py` | The 16 thresholds, the distribution of lambda, and h(x, lambda) in PyTorch |
+| `radproxy/exact_solver.py` | The same problem in CVXPY, for exact solves |
+| `scripts/solve_draws.py` | Exact solves at the 200 test draws of lambda |
+| `scripts/summarize_draws.py` | Solve times, how often each threshold binds, how well one fixed plan does |
+| `scripts/download_data.py`, `scripts/extract_data.py` | Rebuild `data/` from the raw PortPy files (not needed otherwise) |
+| `tests/` | `python -m pytest` (about 10 seconds) |
 
-`radproxy/instance.py` holds the thresholds, h and its gradient; `radproxy/solve.py` is the CVXPY model.
-`scripts/solve_draws.py` solves at random draws of lambda; `scripts/summarize_draws.py` reports solve times,
-how often each threshold binds, and how well one fixed plan does.
-The ridge constant RIDGE = 1e-6 is a placeholder.
+    python -m scripts.solve_draws          # about 10 minutes per draw with CLARABEL on 2 cores; use Slurm for all 200
+    python -m scripts.summarize_draws
 
-Data: PortPy dataset, CC-BY-NC-4.0, https://huggingface.co/datasets/PortPy-Project/PortPy_Dataset.
+To rebuild `data/` from the raw files (Python 3.12, separate environment; 3.2 GB download):
+
+    pip install -r ../requirements-extract.txt
+    python -m scripts.download_data
+    python -m scripts.extract_data --data-dir portpy_data/data
+
+The ridge constant `RIDGE = 1e-6` in `objective.py` is a placeholder.
 
 ## CARC
 
-The batch files use our CARC account; to run them elsewhere, change the `--account` line.
+Run from the repo root. The batch files use our CARC account; to run them elsewhere, change the `--account` line.
 
-    bash slurm/setup_env.sh                                        # once
+    bash slurm/setup_env.sh                 # once
     sbatch slurm/radiation_one.sbatch       # time one solve
-    sbatch slurm/radiation_draws.sbatch     # 200 draws
+    sbatch slurm/radiation_draws.sbatch     # all 200 draws
 
 ## License
 
-Code: MIT (see `LICENSE`). Data in `radiation/instance/`: CC-BY-NC-4.0, adapted from the PortPy dataset
-(see `radiation/instance/LICENSE.md`).
+Code: MIT (see `LICENSE`). Data in `radiation/data/`: CC-BY-NC-4.0, adapted from the PortPy dataset
+(see `radiation/data/LICENSE.md`).
