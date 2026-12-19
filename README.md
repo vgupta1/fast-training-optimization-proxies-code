@@ -25,6 +25,13 @@ Data: PortPy dataset, CC-BY-NC-4.0, https://huggingface.co/datasets/PortPy-Proje
 
 ## CARC
 
+The batch files use our CARC account; to run them elsewhere, change the `--account` line.
+
     bash slurm/setup_env.sh                                        # once
-    sbatch --account=<project_id> slurm/radiation_one.sbatch       # time one solve
-    sbatch --account=<project_id> slurm/radiation_draws.sbatch     # 200 draws
+    sbatch slurm/radiation_one.sbatch       # time one solve
+    sbatch slurm/radiation_draws.sbatch     # 200 draws
+
+## License
+
+Code: MIT (see `LICENSE`). Data in `radiation/instance/`: CC-BY-NC-4.0, adapted from the PortPy dataset
+(see `radiation/instance/LICENSE.md`).

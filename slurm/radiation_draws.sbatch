@@ -1,6 +1,7 @@
 #!/bin/bash
 # 200 draws of lambda, 20 jobs of 10 draws each. Safe to resubmit: finished draws are skipped.
-# From the repo root:  sbatch --account=<project_id> slurm/radiation_draws.sbatch
+# From the repo root:  sbatch slurm/radiation_draws.sbatch
+#SBATCH --account=guptavis_416
 #SBATCH --partition=main
 #SBATCH --nodes=1
 #SBATCH --ntasks=1

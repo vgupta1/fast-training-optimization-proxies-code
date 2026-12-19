@@ -1,6 +1,7 @@
 #!/bin/bash
 # Time a single solve.
-# From the repo root:  sbatch --account=<project_id> slurm/radiation_one.sbatch
+# From the repo root:  sbatch slurm/radiation_one.sbatch
+#SBATCH --account=guptavis_416
 #SBATCH --partition=main
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
