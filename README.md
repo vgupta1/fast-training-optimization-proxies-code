@@ -19,15 +19,19 @@ Run every command from `radiation/`.
 
 | File | What it does |
 |---|---|
-| `data/` | One PortPy patient (Lung_Patient_2), 40 MB: 6,004 beamlets, 386,584 voxels, no down-sampling |
+| `data/` | One PortPy patient (Lung_Patient_2), 40 MB: 6,004 beamlets, 386,584 voxels, no down-sampling. `probe_plans.npy`: our optimal plans at the strictest, middle and loosest lambda, used by the gradient embedding |
 | `radproxy/objective.py` | The 16 thresholds, the distribution of lambda, and h(x, lambda) in PyTorch |
 | `radproxy/exact_solver.py` | The same problem in CVXPY, for exact solves |
-| `scripts/solve_draws.py` | Exact solves at the 200 test draws of lambda |
+| `radproxy/proxy.py` | The proxy: embeddings of lambda, anchors, softmax weights, mixture of prototypes |
+| `scripts/make_anchors.py` | Choose the anchors (k-means in the gradient embedding, k-means on lambda, equispaced) for q = 5, 10, 20 |
+| `scripts/solve_exact.py` | Exact solves at the 200 test draws of lambda, or at a set of anchors (the plug-in prototypes) |
 | `scripts/summarize_draws.py` | Solve times, how often each threshold binds, how well one fixed plan does |
 | `scripts/download_data.py`, `scripts/extract_data.py` | Rebuild `data/` from the raw PortPy files (not needed otherwise) |
-| `tests/` | `python -m pytest` (about 10 seconds) |
+| `tests/` | `python -m pytest` (under a minute) |
 
-    python -m scripts.solve_draws          # about 10 minutes per draw with CLARABEL on 2 cores; use Slurm for all 200
+    python -m scripts.make_anchors             # about a minute; its output is in the repo
+    python -m scripts.solve_exact test         # about 10 minutes per solve with CLARABEL on 2 cores; use Slurm
+    python -m scripts.solve_exact gradient_q5  # likewise for the other files in results/anchors
     python -m scripts.summarize_draws
 
 To rebuild `data/` from the raw files (Python 3.12, separate environment; 3.2 GB download):
@@ -44,7 +48,8 @@ Run from the repo root. The batch files use our CARC account; to run them elsewh
 
     bash slurm/setup_env.sh                 # once
     sbatch slurm/radiation_one.sbatch       # time one solve
-    sbatch slurm/radiation_draws.sbatch     # all 200 draws
+    sbatch slurm/radiation_draws.sbatch     # all 200 test draws
+    sbatch slurm/radiation_anchors.sbatch   # plug-in prototypes at all anchors
 
 ## License
 

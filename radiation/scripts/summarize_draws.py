@@ -1,4 +1,4 @@
-"""Summarize results/draws: solve times, how often each threshold binds, and how well one fixed plan does.
+"""Summarize results/exact/test: solve times, how often each threshold binds, and how well one fixed plan does.
 
   python -m scripts.summarize_draws
 """
@@ -12,11 +12,10 @@ from radproxy.objective import NAMES, RadiationObjective
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", default="data")
-ap.add_argument("--draws", default="results/draws")
 args = ap.parse_args()
 
 obj = RadiationObjective(args.data)
-runs = [np.load(f) for f in sorted(glob(f"{args.draws}/draw_*.npz"))]
+runs = [np.load(f) for f in sorted(glob("results/exact/test/*.npz"))]
 column = lambda key: np.array([r[key] for r in runs])
 plans, lambdas = torch.from_numpy(column("x")), torch.from_numpy(column("lam"))
 h_star, seconds = column("h"), column("seconds")

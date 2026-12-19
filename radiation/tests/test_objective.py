@@ -8,6 +8,7 @@ import torch
 
 from radproxy.exact_solver import build_problem
 from radproxy.objective import HIGH, LOW, RadiationObjective, draw_lambdas
+from radproxy.proxy import load_probe_plans
 
 
 @pytest.fixture(scope="module")
@@ -17,16 +18,14 @@ def obj():
 
 def test_known_values(obj):
     """Optimal values found by the exact solver (Clarabel, 12/18/2026)."""
-    plans = np.load("tests/reference_plans.npz")
-    X = torch.from_numpy(np.stack([plans["middle"], plans["strictest"]], axis=1))
-    lam = torch.from_numpy(np.stack([(LOW + HIGH) / 2, LOW]))
-    assert obj.loss(X, lam).numpy() == pytest.approx([87.225, 144.655], abs=2e-3)
+    lam = torch.from_numpy(np.stack([LOW, (LOW + HIGH) / 2, HIGH]))
+    assert obj.loss(load_probe_plans(), lam).numpy() == pytest.approx([144.655, 87.225, 86.064], abs=2e-3)
 
 
 def test_gradient(obj):
     """Autograd matches finite differences along a random direction, at a plan where penalties are active."""
     rng = np.random.default_rng(0)
-    x = torch.tensor(1.2 * np.load("tests/reference_plans.npz")["middle"][:, None], requires_grad=True)
+    x = torch.tensor(1.2 * np.load("data/probe_plans.npy")[:, [1]], requires_grad=True)
     v = torch.from_numpy(rng.standard_normal((obj.n, 1)))
     lam = torch.from_numpy(draw_lambdas(1, seed=0))
     obj.loss(x, lam).sum().backward()
