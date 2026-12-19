@@ -28,21 +28,23 @@ def optimal_plan(obj, lam, x0):
     return minimize_nonnegative(lambda x: obj.loss(x[:, None], lam)[0], x0)
 
 
-def best_single_plan(obj, low, high, x0):
-    """The single plan with the smallest expected loss when the thresholds are independent and uniform
-    on [low, high], and that expected loss. No sampling: for lambda uniform on [a, b],
-    E (y - lambda)_+^2 = ((y - a)_+^3 - (y - b)_+^3) / (3 (b - a))."""
+def best_single_plan(obj, lam_values, x0):
+    """The single plan with the smallest expected loss, and that expected loss. h is a sum over
+    thresholds, so the expectation depends only on the distribution of each threshold by itself, even
+    when they are correlated. lam_values (16 x K) holds K equally likely values of each threshold."""
     never = torch.full((1, len(THRESHOLDS)), 1e6, dtype=torch.float64)   # thresholds that are never exceeded
+    lam_values = torch.from_numpy(lam_values) / obj.fractions
 
     def expected_loss(x):
         total = obj.loss(x[:, None], never)[0]
         dose = SparseProduct.apply(x[:, None], obj.t_D, obj.t_Dt)[:, 0]
-        for j, (kind, s, _, _) in enumerate(THRESHOLDS):
+        for (kind, s, _, _), values in zip(THRESHOLDS, lam_values):
             y = dose[obj.t_idx[s]]
             if kind == "mean":
                 y = (obj.t_mean_row[s] @ y)[None]
-            a, b = low[j] / obj.fractions, high[j] / obj.fractions
-            total = total + WEIGHT * ((torch.relu(y - a) ** 3 - torch.relu(y - b) ** 3) / (3 * (b - a))).mean()
+            voxels = len(y)
+            y = y[y > values.min()]
+            total = total + WEIGHT / voxels * torch.relu(y[:, None] - values).square().mean(1).sum()
         return total
 
     return minimize_nonnegative(expected_loss, x0)
