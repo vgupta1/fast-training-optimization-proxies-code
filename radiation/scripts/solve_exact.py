@@ -1,10 +1,10 @@
-"""Solve the exact problem at a set of lambdas: the test draws, or a set of anchors.
+"""Solve the exact problem at a set of lambdas: the test draws, or where the plug-in prototypes need it.
 Writes results/exact/<set>/<number>.npz. Finished solves are skipped, so a job that stops early can
 simply be resubmitted.
 
   python -m scripts.solve_exact test --only 0                 # one solve, for timing
   python -m scripts.solve_exact test --task 3 --num-tasks 20  # test draws 3, 23, 43, ...
-  python -m scripts.solve_exact gradient_q5                   # plug-in prototypes for results/anchors/gradient_q5.npy
+  python -m scripts.solve_exact gradient_q5                   # plug-in prototypes for results/centers/gradient_q5.npz
 """
 import argparse
 import os
@@ -18,7 +18,7 @@ from radproxy.objective import RadiationObjective, draw_lambdas
 TEST_SEED = 20261218
 
 ap = argparse.ArgumentParser()
-ap.add_argument("set", help="test, or the name of a file in results/anchors")
+ap.add_argument("set", help="test, or the name of a file in results/centers")
 ap.add_argument("--data", default="data")
 ap.add_argument("--test-size", type=int, default=200)
 ap.add_argument("--task", type=int, default=0)
@@ -32,7 +32,7 @@ os.makedirs(out, exist_ok=True)
 if args.set == "test":
     lambdas = draw_lambdas(args.test_size, TEST_SEED)
 else:
-    lambdas = np.load(f"results/anchors/{args.set}.npy")
+    lambdas = np.load(f"results/centers/{args.set}.npz")["lambdas"]
 todo = range(args.task, len(lambdas), args.num_tasks) if args.only is None else [args.only]
 todo = [i for i in todo if not os.path.exists(f"{out}/{i:04d}.npz")]
 obj = RadiationObjective(args.data)

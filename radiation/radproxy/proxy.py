@@ -1,15 +1,16 @@
 """The proxy: a mixture of prototypes, x_hat(lambda) = sum_k phi_k(lambda) b_k with every b_k >= 0.
 
-phi(lambda) = softmax of negative squared distances from lambda to q anchors, measured in an embedding.
-The weights are nonnegative and sum to one, so x_hat(lambda) >= 0.
+1. Embed lambda in a low-dimensional space (by default: gradients of h, then PCA).
+2. Run k-means there. Its q centers c_k define phi_k(lambda) = softmax_k(-s ||e(lambda) - c_k||^2).
+3. The prototypes b_k are learned, or "plug-in": the optimal plan at the draw of lambda nearest to c_k.
+
+The weights phi are nonnegative and sum to one, so x_hat(lambda) >= 0.
 """
 import numpy as np
 import torch
 from scipy.cluster.vq import kmeans2
 
 from .objective import HIGH, LOW, THRESHOLDS, WEIGHT, draw_lambdas
-
-EMBEDDING_DIM = 10
 
 
 class ScaledLambda:
@@ -20,24 +21,19 @@ class ScaledLambda:
 
 
 class GradientEmbedding:
-    """Embedding 2: the gradients of h(x, lambda) in x at three fixed probe plans, stacked, and
-    projected on their top principal directions V over draws of lambda.
+    """Embedding 2: the gradients of h(x, lambda) in x at the three probe plans, stacked (3n numbers),
+    then PCA: projected on the principal directions V.
 
     Only the threshold penalties make the gradient depend on lambda. At a probe plan with dose y, the
     gradient of a max-dose penalty is D^T c with c_v = 2 WEIGHT / |V_s| (y_v - lambda)_+, so its
     projection is (D V)^T c. We compute D V once, so evaluating the embedding needs no product with D.
     """
 
-    def __init__(self, obj, probe_plans, draws=500, seed=1):
+    def __init__(self, obj, V):
         self.fractions = obj.fractions
-        # Stacked gradients, one row per draw. Centering removes the terms that do not depend on lambda.
-        lam = torch.from_numpy(draw_lambdas(draws, seed))
-        G = torch.cat([probe_gradients(obj, x, lam) for x in probe_plans.T], dim=1)
-        V = torch.linalg.svd(G - G.mean(0), full_matrices=False).Vh[:EMBEDDING_DIM].T
-
         # One term per (probe plan, threshold): doses that can exceed lambda_j, and their rows of D V.
         self.terms = []
-        for x, V_probe in zip(probe_plans.T, V.split(obj.n)):
+        for x, V_probe in zip(load_probe_plans().T, V.split(obj.n)):
             y, DV = obj.t_D @ x, obj.t_D @ V_probe.contiguous()
             for j, (kind, s, low, _) in enumerate(THRESHOLDS):
                 dose, rows = y[obj.t_idx[s]], DV[obj.t_idx[s]]
@@ -52,19 +48,33 @@ class GradientEmbedding:
         return sum(torch.relu(dose - lam[:, [j]] / self.fractions) @ rows for j, dose, rows in self.terms)
 
 
-def probe_gradients(obj, x, lam):
-    """Gradient of h(x, lambda) in x at one plan x, for each row of lam: batch x n."""
-    rows = []
-    for l in lam.split(50):
-        X = x[:, None].repeat(1, len(l)).requires_grad_()
-        obj.loss(X, l).sum().backward()
-        rows.append(X.grad.T)
-    return torch.cat(rows)
+def load_probe_plans():
+    """The optimal plans at the strictest, middle and loosest lambda: n x 3."""
+    return torch.from_numpy(np.load("data/probe_plans.npy"))
 
 
-def kmeans_anchors(embed, q, draws=5000, seed=2):
-    """q anchors: k-means on embedded draws of lambda, then the draw nearest to each center.
-    (The plug-in prototypes need an actual lambda to solve at.)"""
+def stacked_gradients(obj, lam):
+    """Gradients of h(x, lambda) in x at the three probe plans, for each row of lam: batch x 3n."""
+    columns = []
+    for x in load_probe_plans().T:
+        rows = []
+        for l in lam.split(50):
+            X = x[:, None].repeat(1, len(l)).requires_grad_()
+            obj.loss(X, l).sum().backward()
+            rows.append(X.grad.T)
+        columns.append(torch.cat(rows))
+    return torch.cat(columns, dim=1)
+
+
+def principal_directions(obj, dim=10, draws=500, seed=1):
+    """PCA of the stacked gradients over draws of lambda: 3n x dim."""
+    G = stacked_gradients(obj, torch.from_numpy(draw_lambdas(draws, seed)))
+    return torch.linalg.svd(G - G.mean(0), full_matrices=False).Vh[:dim].T
+
+
+def kmeans_centers(embed, q, draws=5000, seed=2):
+    """k-means on embedded draws of lambda. Returns the centers (q x dim) and, for the plug-in
+    prototypes, the draw of lambda nearest to each center (q x 16)."""
     lam = draw_lambdas(draws, seed)
     z = embed(torch.from_numpy(lam)).numpy()
     best = np.inf
@@ -74,37 +84,33 @@ def kmeans_anchors(embed, q, draws=5000, seed=2):
         if cost < best:
             best, best_centers = cost, centers
     distance = ((z[:, None, :] - best_centers[None]) ** 2).sum(2)
-    return lam[distance.argmin(0)]
+    return best_centers, lam[distance.argmin(0)]
 
 
-def load_probe_plans():
-    """The optimal plans at the strictest, middle and loosest lambda: n x 3."""
-    return torch.from_numpy(np.load("data/probe_plans.npy"))
-
-
-def equispaced_anchors(q):
-    """q equally spaced points on the line from the strictest to the loosest lambda (q = 1: the middle)."""
+def equispaced_centers(q):
+    """q equally spaced points on the line from the strictest to the loosest lambda (q = 1: the middle),
+    for use with ScaledLambda. Same return values as kmeans_centers."""
     t = np.linspace(0, 1, q) if q > 1 else np.array([0.5])
-    return LOW + t[:, None] * (HIGH - LOW)
+    lam = LOW + t[:, None] * (HIGH - LOW)
+    return ScaledLambda()(torch.from_numpy(lam)).numpy(), lam
 
 
 class PrototypeProxy(torch.nn.Module):
-    """x_hat(lambda) = B phi(lambda). The columns of B are the prototypes: optimal plans at the anchors
-    (plug-in), or learned."""
+    """x_hat(lambda) = B phi(lambda). The columns of B are the prototypes."""
 
-    def __init__(self, embed, anchors, sharpness, prototypes):
+    def __init__(self, embed, centers, sharpness, prototypes):
         super().__init__()
         self.embed = embed
-        self.z = embed(torch.from_numpy(anchors))
+        self.centers = torch.from_numpy(centers)
         self.B = torch.nn.Parameter(prototypes.clone())
-        # Distances are measured relative to the typical gap between neighboring anchors, so the same
+        # Distances are measured relative to the typical gap between neighboring centers, so the same
         # sharpness means the same thing for every embedding and every q.
-        gaps = torch.cdist(self.z, self.z).square().fill_diagonal_(np.inf).amin(0)
-        self.scale = sharpness / gaps.mean() if len(anchors) > 1 else 1.0
+        gaps = torch.cdist(self.centers, self.centers).square().fill_diagonal_(np.inf).amin(0)
+        self.scale = sharpness / gaps.mean() if len(centers) > 1 else 1.0
 
     def weights(self, lam):
         """phi(lambda): batch x q."""
-        return torch.softmax(-self.scale * torch.cdist(self.embed(lam), self.z).square(), dim=1)
+        return torch.softmax(-self.scale * torch.cdist(self.embed(lam), self.centers).square(), dim=1)
 
     def forward(self, lam):
         """Plans: n x batch."""
