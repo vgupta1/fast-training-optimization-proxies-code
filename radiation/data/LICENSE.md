@@ -8,4 +8,4 @@ Creative Commons Attribution-NonCommercial 4.0 International (https://creativeco
 
 Changes: `radiation/scripts/extract_data.py` kept the clinical planner's beams and the beamlets selected by
 PortPy, combined the sparse dose matrices, and added derived structures (rings around the tumor, lungs minus tumor).
-`meta.json` also contains the lung protocol settings distributed with the PortPy software, version 1.2.1.
+`probe_plans.npy` holds optimal plans that we computed from these data. `meta.json` also contains the lung protocol settings distributed with the PortPy software, version 1.2.1.

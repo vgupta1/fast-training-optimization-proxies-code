@@ -1,5 +1,6 @@
 #!/bin/bash
-# 200 draws of lambda, 20 jobs of 10 draws each. Safe to resubmit: finished draws are skipped.
+# Exact solves at the 200 test draws: 20 jobs of 10. To resubmit after a timeout, add --skip-existing
+# to the last line.
 # From the repo root:  sbatch slurm/radiation_draws.sbatch
 #SBATCH --account=guptavis_416
 #SBATCH --partition=main
@@ -16,4 +17,4 @@ set -e
 source slurm/modules.sh
 source $HOME/envs/optproxies/bin/activate
 cd radiation
-python -u -m scripts.solve_draws --task $SLURM_ARRAY_TASK_ID --num-tasks 20
+python -u -m scripts.solve_exact test --task $SLURM_ARRAY_TASK_ID --num-tasks 20

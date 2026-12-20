@@ -1,6 +1,6 @@
 __pycache__/
 .DS_Store
 logs/*.out
-radiation/results/draws/
+radiation/results/exact/
 portpy_data/
 .pytest_cache/

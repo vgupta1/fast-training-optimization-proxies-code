@@ -1,4 +1,4 @@
-"""Summarize results/draws: solve times, how often each threshold binds, and how well one fixed plan does.
+"""Summarize results/exact/test: solve times, how often each threshold binds, and how well one fixed plan does.
 
   python -m scripts.summarize_draws
 """
@@ -12,11 +12,10 @@ from radproxy.objective import NAMES, RadiationObjective
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", default="data")
-ap.add_argument("--draws", default="results/draws")
 args = ap.parse_args()
 
 obj = RadiationObjective(args.data)
-runs = [np.load(f) for f in sorted(glob(f"{args.draws}/draw_*.npz"))]
+runs = [np.load(f) for f in sorted(glob("results/exact/test/*.npz"))]
 column = lambda key: np.array([r[key] for r in runs])
 plans, lambdas = torch.from_numpy(column("x")), torch.from_numpy(column("lam"))
 h_star, seconds = column("h"), column("seconds")
@@ -24,6 +23,7 @@ h_star, seconds = column("h"), column("seconds")
 print(f"{len(runs)} draws, status: {', '.join(set(column('status')))}")
 print(f"solve time: median {np.median(seconds):.0f}s, max {seconds.max():.0f}s")
 print(f"largest projected gradient: {column('proj_grad').max():.1e}")
+print(f"largest certified optimality gap: {column('gap').max():.1e}")
 print(f"optimal value: mean {h_star.mean():.1f}, min {h_star.min():.1f}, max {h_star.max():.1f}")
 
 excess = torch.cat([obj.max_excess(x[:, None], l[None, :]) for x, l in zip(plans, lambdas)]).numpy()

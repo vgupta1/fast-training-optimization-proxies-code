@@ -15,4 +15,4 @@ set -e
 source slurm/modules.sh
 source $HOME/envs/optproxies/bin/activate
 cd radiation
-python -u -m scripts.solve_draws --only 0
+python -u -m scripts.solve_exact test --only 0

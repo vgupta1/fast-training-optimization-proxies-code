@@ -3,7 +3,7 @@ import cvxpy as cp
 import numpy as np
 import scipy.sparse as sp
 
-from .objective import RIDGE, THRESHOLDS, WEIGHT
+from .objective import THRESHOLDS, WEIGHT
 
 
 def build_problem(obj):
@@ -20,8 +20,7 @@ def build_problem(obj):
     terms = [obj.w_under / tumor.size * cp.sum_squares(under),
              obj.w_over / tumor.size * cp.sum_squares(over),
              cp.sum_squares(cp.multiply(np.sqrt(obj.organ_w[organs]), dose[organs])),
-             cp.sum_squares(obj.Q @ x),
-             RIDGE / 2 * cp.sum_squares(x)]
+             cp.sum_squares(obj.Q @ x)]
 
     for j, (kind, s, _, _) in enumerate(THRESHOLDS):
         idx = obj.idx[s]
