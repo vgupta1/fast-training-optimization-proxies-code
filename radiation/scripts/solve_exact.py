@@ -1,6 +1,5 @@
 """Solve the exact problem at a set of lambdas: the test draws, or where the plug-in prototypes need it.
-Writes results/exact/<set>/<number>.npz. Finished solves are skipped, so a job that stops early can
-simply be resubmitted.
+Writes results/exact/<set>/<number>.npz. To finish a job that stopped early, add --skip-existing.
 
   python -m scripts.solve_exact test --only 0                 # one solve, for timing
   python -m scripts.solve_exact test --task 3 --num-tasks 20  # test draws 3, 23, 43, ...
@@ -25,6 +24,8 @@ ap.add_argument("--task", type=int, default=0)
 ap.add_argument("--num-tasks", type=int, default=1)
 ap.add_argument("--only", type=int, help="solve just this one")
 ap.add_argument("--solver", default="GUROBI", help="GUROBI, or CLARABEL (free)")
+ap.add_argument("--skip-existing", action="store_true",
+                help="Reuse saved solves. Only safe if h and the distribution of lambda have not changed.")
 args = ap.parse_args()
 
 out = f"results/exact/{args.set}"
@@ -34,7 +35,8 @@ if args.set == "test":
 else:
     lambdas = np.load(f"results/centers/{args.set}.npz")["lambdas"]
 todo = range(args.task, len(lambdas), args.num_tasks) if args.only is None else [args.only]
-todo = [i for i in todo if not os.path.exists(f"{out}/{i:04d}.npz")]
+if args.skip_existing:
+    todo = [i for i in todo if not os.path.exists(f"{out}/{i:04d}.npz")]
 obj = RadiationObjective(args.data)
 problem, x, lam = build_problem(obj)
 
@@ -47,14 +49,15 @@ for i in todo:
     problem.solve(solver=args.solver, verbose=(i == todo[0]), **options)
     seconds = problem.solver_stats.solve_time
 
-    # Check with our own h: same value, and zero projected gradient at the optimum.
+    # Check with our own h: same value, zero projected gradient, and a certified optimality gap.
     plan = torch.tensor(np.maximum(x.value, 0), requires_grad=True)
     h = obj.loss(plan[:, None], torch.from_numpy(lambdas[i:i + 1])).sum()
     h.backward()
     step = plan - torch.relu(plan - plan.grad)
     proj_grad = step.norm().item()
+    gap = obj.optimality_gap(plan, torch.from_numpy(lambdas[i]))
 
     np.savez(f"{out}/{i:04d}.npz", x=plan.detach().numpy(), lam=lambdas[i], h=h.item(), solver_value=problem.value,
-             proj_grad=proj_grad, seconds=seconds, solver=args.solver, status=problem.status)
+             proj_grad=proj_grad, gap=gap, seconds=seconds, solver=args.solver, status=problem.status)
     print(f"{args.set} {i}: {problem.status}  h={h.item():.6f}  solver value={problem.value:.6f}  "
-          f"proj grad={proj_grad:.1e}  {seconds:.0f}s", flush=True)
+          f"gap<={gap:.1e}  proj grad={proj_grad:.1e}  {seconds:.0f}s", flush=True)

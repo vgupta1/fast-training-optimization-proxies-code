@@ -22,6 +22,15 @@ def test_known_values(obj):
     assert obj.loss(load_probe_plans(), lam).numpy() == pytest.approx([144.655, 87.225, 86.064], abs=2e-3)
 
 
+def test_all_thresholds_active(obj):
+    """Every beamlet at 1.5 exceeds all 16 thresholds. Value confirmed 12/19/2026 by the CVXPY model and by
+    a separate calculation from the data files."""
+    x = torch.full((obj.n, 1), 1.5, dtype=torch.float64)
+    lam = torch.from_numpy((LOW + HIGH) / 2)[None, :]
+    assert (obj.max_excess(x, lam) > 0).all()
+    assert obj.loss(x, lam).item() == pytest.approx(34347895.07778, rel=1e-9)
+
+
 def test_gradient(obj):
     """Autograd matches finite differences along a random direction, at a plan where penalties are active."""
     rng = np.random.default_rng(0)

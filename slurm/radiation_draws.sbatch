@@ -1,5 +1,6 @@
 #!/bin/bash
-# Exact solves at the 200 test draws: 20 jobs of 10. Safe to resubmit: finished solves are skipped.
+# Exact solves at the 200 test draws: 20 jobs of 10. To resubmit after a timeout, add --skip-existing
+# to the last line.
 # From the repo root:  sbatch slurm/radiation_draws.sbatch
 #SBATCH --account=guptavis_416
 #SBATCH --partition=main

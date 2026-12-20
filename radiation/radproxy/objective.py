@@ -4,18 +4,28 @@ x      beamlet intensities (n = 6,004 of them), x >= 0
 D x    dose PER FRACTION in each voxel (the treatment has 30 fractions), as in PortPy
 lambda 16 dose thresholds, TOTAL dose in Gy; h divides them by the number of fractions
 
-h(x, lambda) = tumor underdose and overdose + organ doses + smoothness + ridge        (= h_0)
+h(x, lambda) = tumor underdose and overdose + organ doses + smoothness        (= h_0)
              + one squared penalty per threshold for exceeding it
+
+PortPy imposes the max-dose limits as hard constraints. We penalize the squared excess AVERAGED over
+the structure's voxels, so a few voxels can exceed a limit by several Gy at little cost.
 """
 import json
+import warnings
 
 import numpy as np
 import scipy.sparse as sp
 import torch
 
+warnings.filterwarnings("ignore", message="Sparse CSR tensor support is in beta")
+
 PRESCRIPTION = 60.0  # tumor dose, total Gy
 WEIGHT = 1e5         # weight of every threshold penalty (PortPy's tumor underdose weight)
-RIDGE = 1e-6         # epsilon in (epsilon / 2) ||x||^2; PLACEHOLDER, to be chosen
+
+# h is strongly convex in x with constant MU, for every lambda: MU is the smallest eigenvalue of
+# 2 (D^T diag(organ_w) D + Q^T Q), the Hessian of the organ and smoothness terms, rounded down. The other
+# terms are convex. Specific to this patient's data.
+MU = 0.00186
 
 # (kind, structure, low, high): P_lambda draws each threshold uniformly from [low, high].
 # Goal-to-limit range where the protocol has a goal; limit +/- 10% otherwise.
@@ -53,7 +63,8 @@ def to_torch(A):
 
 
 class SparseProduct(torch.autograd.Function):
-    """A @ X for a constant sparse A. Storing the transpose makes the backward pass fast."""
+    """A @ X for a constant sparse A. PyTorch's built-in rule gives the same gradient, but is about 15
+    times slower for a single plan; storing the transpose makes the backward pass fast."""
 
     @staticmethod
     def forward(ctx, X, A, At):
@@ -129,11 +140,19 @@ class RadiationObjective:
         h = (self.w_under * torch.relu(self.p - tumor).square().mean(0)
              + self.w_over * torch.relu(tumor - self.p).square().mean(0)
              + self.t_organ_w @ Y.square()
-             + SparseProduct.apply(X, self.t_Q, self.t_Qt).square().sum(0)
-             + RIDGE / 2 * X.square().sum(0))
+             + SparseProduct.apply(X, self.t_Q, self.t_Qt).square().sum(0))
         for e in self.over_thresholds(Y, lam):
             h = h + WEIGHT * e.square().mean(0)
         return h
+
+    def optimality_gap(self, x, lam):
+        """Certified upper bound on h(x, lam) - h*(lam) for one plan x >= 0 and one lambda. By strong
+        convexity h(y) >= h(x) + g^T (y - x) + (MU / 2) ||y - x||^2, with g the gradient at x;
+        minimize the right-hand side over y >= 0."""
+        x = x.detach().requires_grad_()
+        self.loss(x[:, None], lam[None, :]).sum().backward()
+        step = torch.relu(x - x.grad / MU) - x
+        return -(x.grad @ step + MU / 2 * step @ step).item()
 
     def max_excess(self, X, lam):
         """Largest amount (total Gy) by which each plan exceeds each threshold: batch x 16, zero if none."""

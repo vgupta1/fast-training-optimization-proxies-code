@@ -1,4 +1,8 @@
 """Run from radiation/:  python -m pytest"""
+from glob import glob
+
+import numpy as np
+import pytest
 import torch
 
 from radproxy.objective import RadiationObjective, draw_lambdas
@@ -13,6 +17,25 @@ def test_gradient_embedding():
     lam = torch.from_numpy(draw_lambdas(20, seed=3))
     z, projected = GradientEmbedding(obj, V)(lam), stacked_gradients(obj, lam) @ V
     assert torch.allclose(z - z.mean(0), projected - projected.mean(0), atol=1e-6 * projected.std().item())
+
+
+def test_plugin_lambdas():
+    """Each plug-in lambda, once embedded, is nearer to its own center than to any other."""
+    gradient = GradientEmbedding(RadiationObjective(), torch.from_numpy(np.load("results/gradient_directions.npy")))
+    for path in glob("results/centers/*.npz"):
+        saved = np.load(path)
+        embed = gradient if "gradient" in path else ScaledLambda()
+        distance = torch.cdist(embed(torch.from_numpy(saved["lambdas"])), torch.from_numpy(saved["centers"]))
+        assert (distance.argmin(1) == torch.arange(len(distance))).all(), path
+
+
+def test_sharpness():
+    """With two centers, at one of them, the ratio of the weights is exp(-sharpness)."""
+    lam = draw_lambdas(2, seed=0)
+    centers = ScaledLambda()(torch.from_numpy(lam)).numpy()
+    proxy = PrototypeProxy(ScaledLambda(), centers, sharpness=1.7, prototypes=torch.zeros(3, 2, dtype=torch.float64))
+    w = proxy.weights(torch.from_numpy(lam[:1]))[0]
+    assert (w[1] / w[0]).item() == pytest.approx(np.exp(-1.7))
 
 
 def test_proxy():

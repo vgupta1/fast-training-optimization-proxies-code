@@ -27,6 +27,10 @@ class GradientEmbedding:
     Only the threshold penalties make the gradient depend on lambda. At a probe plan with dose y, the
     gradient of a max-dose penalty is D^T c with c_v = 2 WEIGHT / |V_s| (y_v - lambda)_+, so its
     projection is (D V)^T c. We compute D V once, so evaluating the embedding needs no product with D.
+
+    Why distances between gradients: near an optimum, using the optimal plan for lambda' at lambda costs
+    about (1/2) dg^T H^{-1} dg, where dg is the difference of the two gradients and H the Hessian of h.
+    We use ||dg||^2, which omits H^{-1}.
     """
 
     def __init__(self, obj, V):
@@ -74,16 +78,18 @@ def principal_directions(obj, dim=10, draws=500, seed=1):
 
 def kmeans_centers(embed, q, draws=5000, seed=2):
     """k-means on embedded draws of lambda. Returns the centers (q x dim) and, for the plug-in
-    prototypes, the draw of lambda nearest to each center (q x 16)."""
+    prototypes, the draw of lambda nearest to each center within its cluster (q x 16)."""
     lam = draw_lambdas(draws, seed)
     z = embed(torch.from_numpy(lam)).numpy()
     best = np.inf
     for restart in range(10):
-        centers, label = kmeans2(z, q, minit="++", seed=restart)
+        centers, label = kmeans2(z, q, iter=300, minit="++", seed=restart)
         cost = ((z - centers[label]) ** 2).sum()
         if cost < best:
             best, best_centers = cost, centers
     distance = ((z[:, None, :] - best_centers[None]) ** 2).sum(2)
+    other_cluster = distance > distance.min(1, keepdims=True)
+    distance[other_cluster] = np.inf
     return best_centers, lam[distance.argmin(0)]
 
 
@@ -101,12 +107,14 @@ class PrototypeProxy(torch.nn.Module):
     def __init__(self, embed, centers, sharpness, prototypes):
         super().__init__()
         self.embed = embed
-        self.centers = torch.from_numpy(centers)
+        self.register_buffer("centers", torch.from_numpy(centers))
         self.B = torch.nn.Parameter(prototypes.clone())
-        # Distances are measured relative to the typical gap between neighboring centers, so the same
-        # sharpness means the same thing for every embedding and every q.
+        # Distances are measured relative to the typical gap between neighboring centers, so that one
+        # tuning grid for the sharpness covers every embedding and every q. Equal sharpness does NOT
+        # mean equal blending.
         gaps = torch.cdist(self.centers, self.centers).square().fill_diagonal_(np.inf).amin(0)
-        self.scale = sharpness / gaps.mean() if len(centers) > 1 else 1.0
+        scale = sharpness / gaps.mean() if len(centers) > 1 else torch.tensor(1.0)
+        self.register_buffer("scale", scale)
 
     def weights(self, lam):
         """phi(lambda): batch x q."""
