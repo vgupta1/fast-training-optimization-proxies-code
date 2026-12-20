@@ -14,16 +14,23 @@ import os
 import numpy as np
 
 from radproxy.objective import RadiationObjective
-from radproxy.proxy import (GradientEmbedding, ScaledLambda, equispaced_centers, kmeans_centers,
-                            principal_directions)
+from radproxy.proxy import (GradientEmbedding, ScaledLambda, kmeans_centers, principal_directions,
+                            random_centers)
 
 os.makedirs("results/centers", exist_ok=True)
 obj = RadiationObjective()
 V = principal_directions(obj)
 np.save("results/gradient_directions.npy", V.numpy())
 
+gradient = GradientEmbedding(obj, V)
+
+
+def save(name, centers, lambdas):
+    np.savez(f"results/centers/{name}.npz", centers=centers, lambdas=lambdas)
+
+
 for q in (5, 10, 20):
-    for name, (centers, lambdas) in {"gradient": kmeans_centers(GradientEmbedding(obj, V), q),
-                                     "lambda": kmeans_centers(ScaledLambda(), q),
-                                     "equispaced": equispaced_centers(q)}.items():
-        np.savez(f"results/centers/{name}_q{q}.npz", centers=centers, lambdas=lambdas)
+    save(f"gradient_q{q}", *kmeans_centers(gradient, q))
+    save(f"lambda_q{q}", *kmeans_centers(ScaledLambda(), q))
+    for seed in (101, 102, 103):   # random draws as centers, in the gradient embedding
+        save(f"random{seed}_q{q}", *random_centers(gradient, q, seed))

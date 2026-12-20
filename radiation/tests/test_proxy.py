@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from radproxy.objective import RadiationObjective, draw_lambdas
-from radproxy.proxy import (GradientEmbedding, PrototypeProxy, ScaledLambda, equispaced_centers, kmeans_centers,
+from radproxy.proxy import (GradientEmbedding, PrototypeProxy, ScaledLambda, kmeans_centers,
                             principal_directions, stacked_gradients)
 
 
@@ -24,7 +24,7 @@ def test_plugin_lambdas():
     gradient = GradientEmbedding(RadiationObjective(), torch.from_numpy(np.load("results/gradient_directions.npy")))
     for path in glob("results/centers/*.npz"):
         saved = np.load(path)
-        embed = gradient if "gradient" in path else ScaledLambda()
+        embed = ScaledLambda() if "lambda" in path else gradient
         distance = torch.cdist(embed(torch.from_numpy(saved["lambdas"])), torch.from_numpy(saved["centers"]))
         assert (distance.argmin(1) == torch.arange(len(distance))).all(), path
 
@@ -50,5 +50,5 @@ def test_proxy():
     sharp = PrototypeProxy(ScaledLambda(), centers, sharpness=1e4, prototypes=B)
     nearest = torch.cdist(ScaledLambda()(lam), sharp.centers).argmin(1)
     assert torch.allclose(sharp(lam), B[:, nearest], atol=1e-3)
-    single = PrototypeProxy(ScaledLambda(), equispaced_centers(1)[0], sharpness=1.0, prototypes=B[:, :1])
+    single = PrototypeProxy(ScaledLambda(), np.zeros((1, 16)), sharpness=1.0, prototypes=B[:, :1])
     assert torch.allclose(single(lam), B[:, :1].expand(7, 6))

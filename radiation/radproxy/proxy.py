@@ -93,12 +93,11 @@ def kmeans_centers(embed, q, draws=5000, seed=2):
     return best_centers, lam[distance.argmin(0)]
 
 
-def equispaced_centers(q):
-    """q equally spaced points on the line from the strictest to the loosest lambda (q = 1: the middle),
-    for use with ScaledLambda. Same return values as kmeans_centers."""
-    t = np.linspace(0, 1, q) if q > 1 else np.array([0.5])
-    lam = LOW + t[:, None] * (HIGH - LOW)
-    return ScaledLambda()(torch.from_numpy(lam)).numpy(), lam
+def random_centers(embed, q, seed):
+    """q random draws of lambda as centers; the plug-in lambdas are the draws themselves. Same return
+    values as kmeans_centers."""
+    lam = draw_lambdas(q, seed)
+    return embed(torch.from_numpy(lam)).numpy(), lam
 
 
 class PrototypeProxy(torch.nn.Module):
