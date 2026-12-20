@@ -23,6 +23,7 @@ h_star, seconds = column("h"), column("seconds")
 print(f"{len(runs)} draws, status: {', '.join(set(column('status')))}")
 print(f"solve time: median {np.median(seconds):.0f}s, max {seconds.max():.0f}s")
 print(f"largest projected gradient: {column('proj_grad').max():.1e}")
+print(f"largest certified optimality gap: {column('gap').max():.1e}")
 print(f"optimal value: mean {h_star.mean():.1f}, min {h_star.min():.1f}, max {h_star.max():.1f}")
 
 excess = torch.cat([obj.max_excess(x[:, None], l[None, :]) for x, l in zip(plans, lambdas)]).numpy()

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Exact solves for all 105 plug-in prototypes, 20 jobs. Safe to resubmit.
+# Exact solves for all 105 plug-in prototypes, 20 jobs. To resubmit after a timeout, add
+# --skip-existing to the solve_exact line.
 # From the repo root:  sbatch slurm/radiation_plugin.sbatch
 #SBATCH --account=guptavis_416
 #SBATCH --partition=main

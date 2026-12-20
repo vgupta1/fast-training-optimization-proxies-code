@@ -36,13 +36,14 @@ Run every command from `radiation/`.
     python -m scripts.solve_exact gradient_q5  # likewise for the other files in results/centers
     python -m scripts.summarize_draws
 
+`solve_exact` overwrites saved solves. To finish a job that stopped early, add `--skip-existing`; this is safe only
+if h and the distribution of lambda have not changed.
+
 To rebuild `data/` from the raw files (Python 3.12, separate environment; 3.2 GB download):
 
     pip install -r ../requirements-extract.txt
     python -m scripts.download_data
     python -m scripts.extract_data --data-dir portpy_data/data
-
-The ridge constant `RIDGE = 1e-6` in `objective.py` is a placeholder.
 
 ## CARC
 

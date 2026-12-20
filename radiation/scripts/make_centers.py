@@ -5,6 +5,9 @@
 Writes results/gradient_directions.npy and results/centers/<name>.npz, with
   centers  q x embedding dimension, used by the softmax weights
   lambdas  q x 16, where the plug-in prototypes are solved
+
+Always load the saved gradient_directions.npy together with the saved centers. The signs of PCA
+directions are arbitrary, so recomputing one without the other can mismatch them.
 """
 import os
 
