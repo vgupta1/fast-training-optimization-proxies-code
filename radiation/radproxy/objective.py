@@ -28,24 +28,24 @@ WEIGHT = 1e5         # weight of every threshold penalty (PortPy's tumor underdo
 MU = 0.00186
 
 # (kind, structure, low, high): P_lambda draws each threshold uniformly from [low, high].
-# Goal-to-limit range where the protocol has a goal; limit +/- 10% otherwise.
+# Goal-to-limit range where the protocol has a goal; limit +/- 15% otherwise.
 THRESHOLDS = [
     ("max", "PTV", 66, 69),
     ("max", "CORD", 48, 50),
     ("mean", "ESOPHAGUS", 21, 34),
     ("mean", "HEART", 20, 27),
     ("mean", "LUNGS_NOT_GTV", 20, 21),
-    ("max", "ESOPHAGUS", 0.9 * 66, 1.1 * 66),
-    ("max", "HEART", 0.9 * 66, 1.1 * 66),
-    ("max", "LUNG_L", 0.9 * 66, 1.1 * 66),
-    ("max", "LUNG_R", 0.9 * 66, 1.1 * 66),
-    ("max", "LUNGS_NOT_GTV", 0.9 * 66, 1.1 * 66),
-    ("max", "SKIN", 0.9 * 60, 1.1 * 60),
-    ("max", "RIND_0", 0.9 * 66, 1.1 * 66),    # rings around the tumor, nearest first
-    ("max", "RIND_1", 0.9 * 63, 1.1 * 63),
-    ("max", "RIND_2", 0.9 * 54, 1.1 * 54),
-    ("max", "RIND_3", 0.9 * 51, 1.1 * 51),
-    ("max", "RIND_4", 0.9 * 45, 1.1 * 45),
+    ("max", "ESOPHAGUS", 0.85 * 66, 1.15 * 66),
+    ("max", "HEART", 0.85 * 66, 1.15 * 66),
+    ("max", "LUNG_L", 0.85 * 66, 1.15 * 66),
+    ("max", "LUNG_R", 0.85 * 66, 1.15 * 66),
+    ("max", "LUNGS_NOT_GTV", 0.85 * 66, 1.15 * 66),
+    ("max", "SKIN", 0.85 * 60, 1.15 * 60),
+    ("max", "RIND_0", 0.85 * 66, 1.15 * 66),    # rings around the tumor, nearest first
+    ("max", "RIND_1", 0.85 * 63, 1.15 * 63),
+    ("max", "RIND_2", 0.85 * 54, 1.15 * 54),
+    ("max", "RIND_3", 0.85 * 51, 1.15 * 51),
+    ("max", "RIND_4", 0.85 * 45, 1.15 * 45),
 ]
 NAMES = [f"{kind}_{s}" for kind, s, _, _ in THRESHOLDS]
 LOW = np.array([t[2] for t in THRESHOLDS], dtype=float)

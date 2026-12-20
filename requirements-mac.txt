@@ -1,5 +1,4 @@
-# For an Intel Mac, where newer PyTorch is not available (Python 3.11). No Gurobi: exact solves use radproxy/lbfgs.py.
-cvxpy==1.6.5
+# For an Intel Mac, where newer PyTorch is not available (Python 3.11).
 numpy==1.26.4
 scipy==1.15.3
 torch==2.2.2

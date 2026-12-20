@@ -11,8 +11,6 @@ Python 3.11:
 
     pip install -r requirements.txt        # on an Intel Mac: requirements-mac.txt
 
-The exact solves use Gurobi, which needs a license; `--solver CLARABEL` is a free, slower alternative.
-
 ## Radiation
 
 Run every command from `radiation/`.
@@ -21,23 +19,23 @@ Run every command from `radiation/`.
 |---|---|
 | `data/` | One PortPy patient (Lung_Patient_2), 40 MB: 6,004 beamlets, 386,584 voxels, no down-sampling. `probe_plans.npy`: our optimal plans at the strictest, middle and loosest lambda, used by the gradient embedding |
 | `radproxy/objective.py` | The 16 thresholds, the distribution of lambda, and h(x, lambda) in PyTorch |
-| `radproxy/exact_solver.py` | The same problem in CVXPY, for exact solves |
-| `radproxy/lbfgs.py` | Fast exact solves (about 30 seconds), and the best single plan for every lambda |
+| `radproxy/lbfgs.py` | Exact solves with L-BFGS (30 to 60 seconds each on 2 cores), and the best single plan for every lambda |
 | `radproxy/proxy.py` | The proxy: embeddings of lambda, k-means centers, softmax weights, mixture of prototypes |
-| `scripts/make_centers.py` | PCA for the gradient embedding, then the centers (k-means in the embedding, k-means on lambda, equispaced) for q = 5, 10, 20 |
+| `scripts/make_probe_plans.py` | `data/probe_plans.npy`: the optimal plans at the strictest, middle and loosest lambda |
+| `scripts/make_centers.py` | PCA for the gradient embedding, then the centers for q = 5, 10, 20: k-means in the embedding, k-means on lambda, and random draws in the embedding (three seeds) |
 | `scripts/solve_exact.py` | Exact solves at the 200 test draws of lambda, or for the plug-in prototypes |
-| `scripts/compare_ranges.py` | How far the best single plan is from optimal, for different threshold ranges |
-| `scripts/summarize_draws.py` | Solve times, how often each threshold binds, how well one fixed plan does |
+| `scripts/summarize_draws.py` | Solve times, how often each threshold binds, how far the best single plan is from optimal |
 | `scripts/download_data.py`, `scripts/extract_data.py` | Rebuild `data/` from the raw PortPy files (not needed otherwise) |
 | `tests/` | `python -m pytest` (under a minute) |
 
+    python -m scripts.make_probe_plans         # about 3 minutes; its output is in the repo
     python -m scripts.make_centers             # about a minute; its output is in the repo
-    python -m scripts.solve_exact test         # about 10 minutes per solve with CLARABEL on 2 cores; use Slurm
+    python -m scripts.solve_exact test         # 200 solves, 30 to 60 seconds each on 2 cores
     python -m scripts.solve_exact gradient_q5  # likewise for the other files in results/centers
     python -m scripts.summarize_draws
 
 `solve_exact` overwrites saved solves. To finish a job that stopped early, add `--skip-existing`; this is safe only
-if h and the distribution of lambda have not changed.
+if h and the distribution of lambda have not changed. After such a change, delete `results/exact/` and rerun every step.
 
 To rebuild `data/` from the raw files (Python 3.12, separate environment; 3.2 GB download):
 
