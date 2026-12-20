@@ -15,4 +15,5 @@
 set -e
 source slurm/modules.sh
 source $HOME/envs/optproxies/bin/activate
-python -u radiation/scripts/solve_draws.py --task $SLURM_ARRAY_TASK_ID --num-tasks 20
+cd radiation
+python -u -m scripts.solve_draws --task $SLURM_ARRAY_TASK_ID --num-tasks 20

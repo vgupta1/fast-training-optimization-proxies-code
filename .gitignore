@@ -3,3 +3,4 @@ __pycache__/
 logs/*.out
 radiation/results/draws/
 portpy_data/
+.pytest_cache/
