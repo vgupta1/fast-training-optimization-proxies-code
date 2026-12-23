@@ -12,7 +12,7 @@
 # Each solve uses two cores. Saved solves are kept, so after an interruption run the same command again.
 # This is safe only if h and the distribution of lambda have not changed; after such a change, delete
 # radiation/results/exact first. Output: radiation/results/exact/ and logs/local-*.out.
-set -e
+set -e -o pipefail
 cd "$(dirname "$0")"
 
 CORES=$(sysctl -n hw.physicalcpu 2>/dev/null || nproc)
