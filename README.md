@@ -34,6 +34,10 @@ Run every command from `radiation/`.
     python -m scripts.solve_exact gradient_q5  # likewise for the other files in results/centers
     python -m scripts.summarize_draws
 
+To run the last three steps for every set in one go (about 375 solves, several at a time, resumable):
+
+    bash ../run_local.sh                    # from anywhere; see the top of the file for options
+
 `solve_exact` overwrites saved solves. To finish a job that stopped early, add `--skip-existing`; this is safe only
 if h and the distribution of lambda have not changed. After such a change, delete `results/exact/` and rerun every step.
 
