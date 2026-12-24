@@ -26,14 +26,16 @@ def run_name(centers, sharpness, gamma, step, start, center, steps, batch, run):
 
 
 def train(obj, L, centers, sharpness, gamma=0.0, step=1.0, start="zero", center="zero", steps=5000, batch=8,
-          run=0, num_checkpoints=25, validation_size=200, test_size=200):
+          run=0, num_checkpoints=100, validation_size=200, test_size=200):
     """step is the multiplier of 1 / (L + gamma). center: the penalty pulls the prototypes toward "zero"
     or toward the best "single" plan."""
     proxy = make_proxy(obj, centers, sharpness, start)
     c = torch.from_numpy(np.load("results/best_single_plan.npy"))[:, None] if center == "single" else 0.0
     sets = {"val": torch.from_numpy(draw_lambdas(validation_size, VALIDATION_SEED)),
             "test": torch.from_numpy(draw_lambdas(test_size, TEST_SEED))}
-    checkpoints = sorted({0, steps} | set(np.geomspace(1, max(steps, 1), num_checkpoints).round().astype(int)))
+    # Half of the checkpoints are spaced geometrically (for the fast early progress and log axes), half evenly.
+    checkpoints = sorted({0, steps} | set(np.geomspace(1, max(steps, 1), num_checkpoints // 2).round().astype(int))
+                         | set(np.linspace(0, steps, num_checkpoints // 2 + 1).round().astype(int)))
     checkpoints = [s for s in checkpoints if s <= steps]
     record = {"val": [], "test": [], "penalty": [], "seconds": []}
     start_time = time.time()
