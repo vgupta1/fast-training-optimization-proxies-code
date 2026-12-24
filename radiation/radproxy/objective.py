@@ -52,6 +52,13 @@ LOW = np.array([t[2] for t in THRESHOLDS], dtype=float)
 HIGH = np.array([t[3] for t in THRESHOLDS], dtype=float)
 
 
+# Seeds for the three sets of draws, which must stay separate: the test draws are only for reporting, the
+# validation draws only for tuning (sharpness, step size), and training uses fresh draws at every step.
+TEST_SEED = 20261218
+VALIDATION_SEED = 20261223
+TRAINING_SEED = 20261224   # plus the number of the training run
+
+
 def draw_lambdas(count, seed):
     """Independent draws from P_lambda, one per row. With the same seed, a larger count only adds rows."""
     return np.random.default_rng(seed).uniform(LOW, HIGH, size=(count, len(LOW)))

@@ -13,9 +13,7 @@ import numpy as np
 import torch
 
 from radproxy.lbfgs import optimal_plan
-from radproxy.objective import RadiationObjective, draw_lambdas
-
-TEST_SEED = 20261218
+from radproxy.objective import TEST_SEED, RadiationObjective, draw_lambdas
 
 ap = argparse.ArgumentParser()
 ap.add_argument("set", help="test, or the name of a file in results/centers")

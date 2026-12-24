@@ -25,6 +25,10 @@ Run every command from `radiation/`.
 | `scripts/make_centers.py` | PCA for the gradient embedding, then the centers for q = 5, 10, 20: k-means in the embedding, k-means on lambda, and random draws in the embedding (three seeds) |
 | `scripts/solve_exact.py` | Exact solves at the 200 test draws of lambda, or for the plug-in prototypes |
 | `scripts/summarize_draws.py` | Solve times, how often each threshold binds, how far the best single plan is from optimal |
+| `radproxy/training.py` | Projected SGD on the prototypes, with the penalty gamma; the curvature bound L that sets the step size |
+| `scripts/train.py` | One training run; records validation and test losses along the way |
+| `scripts/train_grid.py` | The first experiment: plug-in against learned prototypes over a grid of sharpness, gamma and step size |
+| `scripts/summarize_training.py` | Chooses sharpness and step size on the validation draws, then compares the methods on the test draws |
 | `scripts/download_data.py`, `scripts/extract_data.py` | Rebuild `data/` from the raw PortPy files (not needed otherwise) |
 | `tests/` | `python -m pytest` (under a minute) |
 
@@ -37,6 +41,13 @@ Run every command from `radiation/`.
 To run the last three steps for every set in one go (about 375 solves, several at a time, resumable):
 
     bash ../run_local.sh                    # from anywhere; see the top of the file for options
+
+Training (after the exact solves; `results/training/` is not in the repo):
+
+    python -m scripts.train gradient_q5 --sharpness 3 --step 16   # one run, about 20 minutes
+    python -m scripts.train_grid --plugin-only                    # the 18 plug-in runs, a few minutes
+    python -m scripts.train_grid --list                           # the whole grid: run it on CARC
+    python -m scripts.summarize_training
 
 `solve_exact` overwrites saved solves. To finish a job that stopped early, add `--skip-existing`; this is safe only
 if h and the distribution of lambda have not changed. After such a change, delete `results/exact/` and rerun every step.
@@ -55,6 +66,7 @@ Run from the repo root. The batch files use our CARC account; to run them elsewh
     sbatch slurm/radiation_one.sbatch       # time one solve
     sbatch slurm/radiation_draws.sbatch     # all 200 test draws
     sbatch slurm/radiation_plugin.sbatch    # all plug-in prototypes
+    sbatch slurm/radiation_train.sbatch     # the first training experiment (after the plug-in solves)
 
 ## License
 
