@@ -3,7 +3,7 @@
 # To see how the time depends on the cores that Slurm gives the job, also run it with 2 cores:
 #     sbatch --cpus-per-task=2 slurm/radiation_time_one.sbatch
 # Measured on 12/28/2026 (AMD EPYC 7513), same solve: 4 cores and 2 threads, 27 seconds; 4 cores and
-# 4 threads, 154 seconds; in the array jobs, 2 cores and 2 threads, about 90 seconds.
+# 4 threads, 154 seconds; in the array jobs, 2 cores and 2 threads, 123 seconds.
 # From the repo root:  sbatch slurm/radiation_time_one.sbatch
 #SBATCH --account=guptavis_416
 #SBATCH --partition=main

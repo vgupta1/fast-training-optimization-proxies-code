@@ -120,7 +120,7 @@ Steps 3 and 4, if needed (steps 1 and 2 take minutes: run them as on one compute
 To time one exact solve with 1, 2 and 4 threads: `sbatch slurm/radiation_time_one.sbatch`. The time
 depends strongly on the threads and on the cores that Slurm gives the job. On 12/28/2026 (AMD EPYC 7513)
 the same solve took 27 seconds with 4 cores and 2 threads, 154 seconds with 4 cores and 4 threads, and
-about 90 seconds in the array jobs with 2 cores and 2 threads. We have not yet found the reason.
+123 seconds in the array jobs with 2 cores and 2 threads. We have not yet found the reason.
 
 How long to wait, once the jobs have started (time in the queue comes on top):
 
