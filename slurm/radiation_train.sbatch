@@ -1,7 +1,7 @@
 #!/bin/bash
-# The first training experiment (scripts/train_grid.py): 558 runs in 60 jobs, about 20 minutes per run.
-# Needs the plug-in solves (radiation_plugin.sbatch, or run_local.sh) in radiation/results/exact.
-# To resubmit after a timeout, add --skip-existing to the last line.
+# Step 5: the first training experiment (scripts/train_grid.py), 558 runs in 60 jobs, about 20 minutes
+# per run. Writes radiation/results/training/. To resubmit after a timeout, add --skip-existing to the
+# last line. Then run radiation_summary.sbatch.
 # From the repo root:  sbatch slurm/radiation_train.sbatch
 #SBATCH --account=guptavis_416
 #SBATCH --partition=main
@@ -19,4 +19,4 @@ source slurm/modules.sh
 source $HOME/envs/optproxies/bin/activate
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 cd radiation
-python -u -m scripts.train_grid --task $SLURM_ARRAY_TASK_ID --num-tasks 60
+python -u -m scripts.train_grid --task $SLURM_ARRAY_TASK_ID --num-tasks $SLURM_ARRAY_TASK_COUNT

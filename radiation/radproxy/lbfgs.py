@@ -29,21 +29,22 @@ def optimal_plan(obj, lam, x0):
     return minimize_nonnegative(lambda x: obj.loss(x[:, None], lam)[0], x0)
 
 
-def best_single_plan(obj, x0):
-    """The single plan with the smallest expected loss under P_lambda, and that expected loss.
-    No sampling: h is a sum over thresholds, each uniform on its range [a, b], and
+def expected_loss(obj, x):
+    """E h(x, lambda) under P_lambda for one plan x (a tensor), without sampling: h is a sum over
+    thresholds, each uniform on its range [a, b], and
     E (y - lambda)_+^2 = ((y - a)_+^3 - (y - b)_+^3) / (3 (b - a))."""
     never = torch.full((1, len(THRESHOLDS)), 1e6, dtype=torch.float64)   # thresholds that are never exceeded
+    total = obj.loss(x[:, None], never)[0]
+    dose = SparseProduct.apply(x[:, None], obj.t_D, obj.t_Dt)[:, 0]
+    for kind, s, low, high in THRESHOLDS:
+        y = dose[obj.t_idx[s]]
+        if kind == "mean":
+            y = (obj.t_mean_row[s] @ y)[None]
+        a, b = low / obj.fractions, high / obj.fractions
+        total = total + WEIGHT * ((torch.relu(y - a) ** 3 - torch.relu(y - b) ** 3) / (3 * (b - a))).mean()
+    return total
 
-    def expected_loss(x):
-        total = obj.loss(x[:, None], never)[0]
-        dose = SparseProduct.apply(x[:, None], obj.t_D, obj.t_Dt)[:, 0]
-        for kind, s, low, high in THRESHOLDS:
-            y = dose[obj.t_idx[s]]
-            if kind == "mean":
-                y = (obj.t_mean_row[s] @ y)[None]
-            a, b = low / obj.fractions, high / obj.fractions
-            total = total + WEIGHT * ((torch.relu(y - a) ** 3 - torch.relu(y - b) ** 3) / (3 * (b - a))).mean()
-        return total
 
-    return minimize_nonnegative(expected_loss, x0)
+def best_single_plan(obj, x0):
+    """The single plan with the smallest expected loss under P_lambda, and that expected loss."""
+    return minimize_nonnegative(lambda x: expected_loss(obj, x), x0)

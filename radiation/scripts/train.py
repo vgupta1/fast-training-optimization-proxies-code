@@ -8,7 +8,7 @@ Writes results/training/<name of the run>.npz.
 Saved: losses per draw at each checkpoint (val, test: checkpoints x draws), the penalty at each checkpoint,
 the batch loss before every step without and with the penalty (train), and the final prototypes (B).
 With these, any of the four curves (training or test loss, without or with the penalty) can be plotted
-against steps or against sample gradients (steps x batch).
+against steps or against sample gradients (steps x batch). Also saved: where the run was computed.
 """
 import argparse
 import os
@@ -18,6 +18,7 @@ import numpy as np
 import torch
 
 from radproxy.objective import TEST_SEED, VALIDATION_SEED, RadiationObjective, draw_lambdas
+from radproxy.saved import provenance
 from radproxy.training import curvature_bound, losses, make_proxy, penalty, sgd
 
 
@@ -53,7 +54,7 @@ def train(obj, L, centers, sharpness, gamma=0.0, step=1.0, start="zero", center=
     np.savez(f"results/training/{name}.npz", centers=centers, sharpness=sharpness, gamma=gamma, step=step,
              start=start, center=center, steps=steps, batch=batch, run=run, L=L,
              checkpoints=checkpoints[:done], diverged=len(history) < steps, train=history,
-             B=proxy.B.detach().numpy(), **{k: np.array(v) for k, v in record.items()})
+             B=proxy.B.detach().numpy(), **{k: np.array(v) for k, v in record.items()}, **provenance())
     print(f"{name}: validation loss {record['val'][-1].mean():.2f}, test loss {record['test'][-1].mean():.2f}"
           f"{' (DIVERGED)' if len(history) < steps else ''}, {time.time() - start_time:.0f}s", flush=True)
 

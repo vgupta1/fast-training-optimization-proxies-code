@@ -12,6 +12,7 @@ from scipy.sparse.linalg import svds
 
 from .objective import HIGH, LOW, THRESHOLDS, WEIGHT, TRAINING_SEED
 from .proxy import GradientEmbedding, PrototypeProxy, ScaledLambda
+from .saved import load_exact
 
 
 def curvature_bound(obj):
@@ -36,8 +37,8 @@ def curvature_bound(obj):
 
 def make_proxy(obj, centers_name, sharpness, start="zero"):
     """The proxy for results/centers/<centers_name>.npz. Its prototypes start at "zero"; at "single", the
-    best single plan (results/best_single_plan.npy); or at "plugin", the plug-in values: the optimal plans
-    in results/exact/<centers_name>/ (from scripts.solve_exact)."""
+    best single plan (results/best_single_plan.npy); or at "plugin", the plug-in values: the saved optimal
+    plans at the lambdas in the centers file (results/exact_solves.npz)."""
     centers = np.load(f"results/centers/{centers_name}.npz")["centers"]
     if centers_name.startswith("lambda"):
         embed = ScaledLambda()
@@ -47,8 +48,7 @@ def make_proxy(obj, centers_name, sharpness, start="zero"):
     if start == "single":
         B += torch.from_numpy(np.load("results/best_single_plan.npy"))[:, None]
     if start == "plugin":
-        for k in range(len(centers)):
-            B[:, k] = torch.from_numpy(np.load(f"results/exact/{centers_name}/{k:04d}.npz")["x"])
+        B += torch.from_numpy(load_exact(centers_name)["x"]).T
     return PrototypeProxy(embed, centers, sharpness, B)
 
 

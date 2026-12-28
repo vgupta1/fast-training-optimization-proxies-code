@@ -5,3 +5,5 @@ radiation/results/exact/
 portpy_data/
 .pytest_cache/
 radiation/results/training/
+
+_to_delete/
