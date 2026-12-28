@@ -42,7 +42,7 @@ for label, paths in [("missing", missing), ("wrong lambda (solved before a chang
 
 # Solves from before 12/27/2026 do not record where they ran.
 keys = ["set", "number", "lam", "x", "h", "gap", "seconds"]
-keys += [k for k in ("machine", "cpu", "threads") if all(k in row for row in rows)]
+keys += [k for k in ("machine", "cpu", "cores", "threads") if all(k in row for row in rows)]
 new = {key: np.array([row[key] for row in rows]) for key in keys}
 print(f"largest certified gap: {new['gap'].max():.1e} ({100 * (new['gap'] / new['h']).max():.2f}% of the optimal value)")
 

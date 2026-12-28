@@ -117,17 +117,18 @@ Steps 3 and 4, if needed (steps 1 and 2 take minutes: run them as on one compute
     sbatch slurm/radiation_exact.sbatch               # step 3: 20 jobs
     sbatch slurm/radiation_exact_check.sbatch         # step 4, after every job of step 3 has finished
 
-The batch files ask for 2 cores per job. To time one exact solve with 1, 2 and 4 threads:
-`sbatch slurm/radiation_time_one.sbatch`. On 12/28/2026 it took 27 seconds with 2 threads and 154 seconds
-with 4 (AMD EPYC 7513), so more threads are not faster here.
+To time one exact solve with 1, 2 and 4 threads: `sbatch slurm/radiation_time_one.sbatch`. The time
+depends strongly on the threads and on the cores that Slurm gives the job. On 12/28/2026 (AMD EPYC 7513)
+the same solve took 27 seconds with 4 cores and 2 threads, 154 seconds with 4 cores and 4 threads, and
+about 90 seconds in the array jobs with 2 cores and 2 threads. We have not yet found the reason.
 
 How long to wait, once the jobs have started (time in the queue comes on top):
 
 | Batch file | Jobs | Each job takes | Source |
 |---|---|---|---|
 | `setup_env.sh` | | a few minutes | |
-| `radiation_time_one` | 1 | about 5 minutes | run on 12/28/2026 with 2 and 4 threads |
-| `radiation_exact` | 20 | 15 to 25 minutes | estimate for 2 threads: one solve took 27 seconds on CARC, and 47 to 85 seconds on a laptop across the test draws. With 4 threads on 12/26/2026: 35 to 45 minutes |
+| `radiation_time_one` | 1 | about 6 minutes | run on 12/28/2026 with 2 and 4 threads |
+| `radiation_exact` | 20 | 35 to 45 minutes | measured twice: 12/26/2026 (4 cores, 4 threads) and 12/28/2026 (2 cores, 2 threads), about 2 minutes per solve both times |
 | `radiation_exact_check` | 1 | about 2 minutes | estimate |
 | `radiation_plugin_vs_learned` | 60 | about 3 hours | estimate from 20 minutes per run on 2 cores elsewhere; not yet run on CARC |
 | `radiation_summary` | 1 | about 2 minutes | estimate |

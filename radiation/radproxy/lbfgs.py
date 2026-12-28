@@ -11,6 +11,7 @@ one row each:
   lam, x   the thresholds and the optimal plan
   h, gap   the optimal value and the certified optimality gap
   seconds  how long the solve took
+  machine, cpu, cores, threads    where it ran (solves since 12/28/2026)
 """
 import numpy as np
 import torch

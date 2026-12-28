@@ -1,6 +1,6 @@
 #!/bin/bash
 # Step 3, optional: the 375 exact solves (200 test draws, 175 plug-in prototypes) in 20 jobs, about 20
-# solves each, on 2 cores (4 threads were several times slower; see radiation_time_one.sbatch). Writes radiation/results/exact/. To resubmit after a timeout, add --skip-existing to the
+# solves each. Writes radiation/results/exact/. To resubmit after a timeout, add --skip-existing to the
 # last line. Then run radiation_exact_check.sbatch.
 # From the repo root:  sbatch slurm/radiation_exact.sbatch
 #SBATCH --account=guptavis_416

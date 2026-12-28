@@ -58,7 +58,7 @@ if __name__ == "__main__":
         seconds = time.time() - start
         gap = obj.optimality_gap(torch.from_numpy(x), torch.from_numpy(lam))
         print(f"{name} {i}: h* = {h_star:.6f}, certified gap {gap:.1e}, {seconds:.0f}s"
-              + (f" on {where['threads']} threads ({where['cpu']})" if args.time_one else ""), flush=True)
+              + (f" on {where['threads']} threads, {where['cores']} cores ({where['cpu']})" if args.time_one else ""), flush=True)
         if not args.time_one:
             os.makedirs(f"results/exact/{name}", exist_ok=True)
             np.savez(f"results/exact/{name}/{i:04d}.npz", x=x, lam=lam, h=h_star, gap=gap, seconds=seconds, **where)
