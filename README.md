@@ -20,7 +20,7 @@ Run the Python commands from `radiation/`. The files:
 |---|---|
 | `data/` | One PortPy patient (Lung_Patient_2), 40 MB: 6,004 beamlets, 386,584 voxels, no down-sampling. Also `probe_plans.npy`, written by step 1 below |
 | `radproxy/objective.py` | The 16 thresholds, the distribution of lambda, and h(x, lambda) in PyTorch |
-| `radproxy/lbfgs.py` | Exact solves with L-BFGS (one to three minutes each); `load_exact`, which reads the saved exact solves (`results/exact_solves.npz`); and the best static plan: the one plan, used for every lambda, with the smallest expected loss |
+| `radproxy/lbfgs.py` | Exact solves with L-BFGS (about a minute each on 2 cores); `load_exact`, which reads the saved exact solves (`results/exact_solves.npz`); and the best static plan: the one plan, used for every lambda, with the smallest expected loss |
 | `radproxy/proxy.py` | The proxy: embeddings of lambda, k-means centers, softmax weights, mixture of prototypes. The gradient embedding reads the probe plans (step 1); a proxy is built from the saved directions and centers (step 2) |
 | `radproxy/training.py` | Projected SGD on the prototypes, with the penalty gamma; the curvature bound L that sets the step size. Builds each proxy from the outputs of steps 2 and 4 |
 | `radproxy/provenance.py` | Lists the git commit, computer, number of threads and library versions; every script saves this record next to its results |
@@ -117,15 +117,17 @@ Steps 3 and 4, if needed (steps 1 and 2 take minutes: run them as on one compute
     sbatch slurm/radiation_exact.sbatch               # step 3: 20 jobs
     sbatch slurm/radiation_exact_check.sbatch         # step 4, after every job of step 3 has finished
 
-To time one exact solve with 2 and with 4 threads: `sbatch slurm/radiation_time_one.sbatch`.
+The batch files ask for 2 cores per job. To time one exact solve with 1, 2 and 4 threads:
+`sbatch slurm/radiation_time_one.sbatch`. On 12/28/2026 it took 27 seconds with 2 threads and 154 seconds
+with 4 (AMD EPYC 7513), so more threads are not faster here.
 
 How long to wait, once the jobs have started (time in the queue comes on top):
 
 | Batch file | Jobs | Each job takes | Source |
 |---|---|---|---|
 | `setup_env.sh` | | a few minutes | |
-| `radiation_time_one` | 1 | about 5 minutes | estimate |
-| `radiation_exact` | 20 | 35 to 45 minutes | solve times on CARC, 12/26/2026 (94 to 188 seconds per solve, 4 threads) |
+| `radiation_time_one` | 1 | about 5 minutes | run on 12/28/2026 with 2 and 4 threads |
+| `radiation_exact` | 20 | 15 to 25 minutes | estimate for 2 threads: one solve took 27 seconds on CARC, and 47 to 85 seconds on a laptop across the test draws. With 4 threads on 12/26/2026: 35 to 45 minutes |
 | `radiation_exact_check` | 1 | about 2 minutes | estimate |
 | `radiation_plugin_vs_learned` | 60 | about 3 hours | estimate from 20 minutes per run on 2 cores elsewhere; not yet run on CARC |
 | `radiation_summary` | 1 | about 2 minutes | estimate |
