@@ -20,10 +20,10 @@ Run the Python commands from `radiation/`. The files:
 |---|---|
 | `data/` | One PortPy patient (Lung_Patient_2), 40 MB: 6,004 beamlets, 386,584 voxels, no down-sampling. Also `probe_plans.npy`, written by step 1 below |
 | `radproxy/objective.py` | The 16 thresholds, the distribution of lambda, and h(x, lambda) in PyTorch |
-| `radproxy/lbfgs.py` | Exact solves with L-BFGS (one to three minutes each), and the best static plan: the one plan, used for every lambda, with the smallest expected loss |
+| `radproxy/lbfgs.py` | Exact solves with L-BFGS (one to three minutes each); `load_exact`, which reads the saved exact solves (`results/exact_solves.npz`); and the best static plan: the one plan, used for every lambda, with the smallest expected loss |
 | `radproxy/proxy.py` | The proxy: embeddings of lambda, k-means centers, softmax weights, mixture of prototypes. The gradient embedding reads the probe plans (step 1); a proxy is built from the saved directions and centers (step 2) |
 | `radproxy/training.py` | Projected SGD on the prototypes, with the penalty gamma; the curvature bound L that sets the step size. Builds each proxy from the outputs of steps 2 and 4 |
-| `radproxy/saved.py` | Two helpers. `load_exact` reads the saved exact solves (`results/exact_solves.npz`). `provenance` lists the git commit, computer, number of threads and library versions, which every script saves next to its results |
+| `radproxy/provenance.py` | Lists the git commit, computer, number of threads and library versions; every script saves this record next to its results |
 | `scripts/make_probe_plans.py` | Step 1 |
 | `scripts/make_centers.py`, `scripts/make_static_plan.py` | Step 2 |
 | `scripts/solve_exact.py` | Step 3 |

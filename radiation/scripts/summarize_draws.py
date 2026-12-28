@@ -9,7 +9,7 @@ import torch
 
 from radproxy.lbfgs import expected_loss
 from radproxy.objective import NAMES, RadiationObjective
-from radproxy.saved import load_exact
+from radproxy.lbfgs import load_exact
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", default="data")

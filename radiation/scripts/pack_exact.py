@@ -14,7 +14,7 @@ import os
 
 import numpy as np
 
-from radproxy.saved import EXACT_FILE, load_exact
+from radproxy.lbfgs import EXACT_FILE, load_exact
 from scripts.solve_exact import set_lambdas, set_names
 
 TOLERANCE = 1e-5   # allowed difference in optimal value from the saved solves, relative

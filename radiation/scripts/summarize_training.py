@@ -15,7 +15,7 @@ import numpy as np
 import torch
 
 from radproxy.objective import TEST_SEED, RadiationObjective, draw_lambdas
-from radproxy.saved import load_exact
+from radproxy.lbfgs import load_exact
 
 runs = [np.load(f) for f in sorted(glob("results/training/*.npz"))]
 test_size = runs[0]["test"].shape[1]

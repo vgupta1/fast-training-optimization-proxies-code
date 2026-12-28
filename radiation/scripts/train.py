@@ -18,7 +18,7 @@ import numpy as np
 import torch
 
 from radproxy.objective import TEST_SEED, VALIDATION_SEED, RadiationObjective, draw_lambdas
-from radproxy.saved import provenance
+from radproxy.provenance import provenance
 from radproxy.training import curvature_bound, losses, make_proxy, penalty, sgd
 
 

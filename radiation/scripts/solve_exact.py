@@ -18,7 +18,7 @@ import torch
 
 from radproxy.lbfgs import optimal_plan
 from radproxy.objective import TEST_SEED, RadiationObjective, draw_lambdas
-from radproxy.saved import provenance
+from radproxy.provenance import provenance
 
 TEST_SIZE = 200
 

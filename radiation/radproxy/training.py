@@ -12,7 +12,7 @@ from scipy.sparse.linalg import svds
 
 from .objective import HIGH, LOW, THRESHOLDS, WEIGHT, TRAINING_SEED
 from .proxy import GradientEmbedding, PrototypeProxy, ScaledLambda
-from .saved import load_exact
+from .lbfgs import load_exact
 
 
 def curvature_bound(obj):

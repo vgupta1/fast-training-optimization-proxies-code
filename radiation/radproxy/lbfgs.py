@@ -3,11 +3,30 @@
 h(., lambda) is smooth and strongly convex, so this finds the global optimum, in 30 to 60 seconds on two
 cores. RadiationObjective.optimality_gap certifies each solution. On 12/19/2026 we also checked it against
 an interior-point solver (Clarabel, through CVXPY): the optimal values agreed to 8 digits on four draws.
+
+The solves that the experiments use are saved in results/exact_solves.npz (written by scripts.pack_exact),
+one row each:
+  set      "test" for the test draws, or the name of a file in results/centers for plug-in prototypes
+  number   the position within the set: test draw 0, 1, ...; or the number of the center
+  lam, x   the thresholds and the optimal plan
+  h, gap   the optimal value and the certified optimality gap
+  seconds  how long the solve took
 """
+import numpy as np
 import torch
 from scipy.optimize import minimize
 
 from .objective import THRESHOLDS, WEIGHT, SparseProduct
+
+EXACT_FILE = "results/exact_solves.npz"
+
+
+def load_exact(set_name):
+    """The saved exact solves of one set, ordered by number: a dictionary of arrays."""
+    saved = np.load(EXACT_FILE)
+    rows = np.flatnonzero(saved["set"] == set_name)
+    rows = rows[np.argsort(saved["number"][rows])]
+    return {key: saved[key][rows] for key in saved.files}
 
 
 def minimize_nonnegative(f, x0):
