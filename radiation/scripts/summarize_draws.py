@@ -1,5 +1,5 @@
 """Summarize the saved exact solves of the test draws (results/exact_solves.npz): solve times, how often each
-threshold binds, and how far the best single plan (results/best_single_plan.npy) is from optimal.
+threshold binds, and how far the best static plan (results/best_static_plan.npy) is from optimal.
 
   python -m scripts.summarize_draws
 """
@@ -34,11 +34,11 @@ for name, e in zip(NAMES, excess.T):
     binds = e > 0.01
     print(f"{name:>20s} {100 * binds.mean():20.1f} {np.median(e[binds]) if binds.any() else 0:33.2f}")
 
-single = torch.from_numpy(np.load("results/best_single_plan.npy"))
-expected = expected_loss(obj, single).item()
-h = np.array([obj.loss(single[:, None], l[None, :]).item() for l in lambdas])
+static = torch.from_numpy(np.load("results/best_static_plan.npy"))
+expected = expected_loss(obj, static).item()
+h = np.array([obj.loss(static[:, None], l[None, :]).item() for l in lambdas])
 gap = h - h_star
-print(f"\nBest single plan: expected loss {expected:.2f} (exact), {h.mean():.2f} on these draws")
+print(f"\nBest static plan: expected loss {expected:.2f} (exact), {h.mean():.2f} on these draws")
 print(f"suboptimality: mean {gap.mean():.2f} (standard error {gap.std(ddof=1) / len(gap) ** 0.5:.2f}), "
       f"median {np.median(gap):.2f}, largest {gap.max():.1f}")
 print(f"relative suboptimality (mean suboptimality / mean optimal value): {100 * gap.mean() / h_star.mean():.1f}%")

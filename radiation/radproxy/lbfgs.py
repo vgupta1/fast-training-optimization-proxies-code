@@ -45,6 +45,7 @@ def expected_loss(obj, x):
     return total
 
 
-def best_single_plan(obj, x0):
-    """The single plan with the smallest expected loss under P_lambda, and that expected loss."""
+def best_static_plan(obj, x0):
+    """The best static plan: the one plan, used for every lambda, with the smallest expected loss under
+    P_lambda. Returns it and that expected loss."""
     return minimize_nonnegative(lambda x: expected_loss(obj, x), x0)

@@ -4,7 +4,7 @@
 # From the repo root, in the Python environment of requirements.txt (Intel Mac: requirements-mac.txt):
 #
 #     bash run_local.sh exact          # steps 3 and 4: the 375 exact solves, then the check (about 10 hours / JOBS)
-#     bash run_local.sh train          # steps 5 and 6: the 558 training runs, then the table (about 190 hours / JOBS)
+#     bash run_local.sh plugin_vs_learned   # steps 5 and 6: the 558 runs of experiment 1, then the table (about 190 hours / JOBS)
 #     JOBS=3 bash run_local.sh exact   # three tasks at a time (default: half the cores); each uses two cores
 #
 # Finished solves and runs are kept, so after an interruption run the same command again. This is safe
@@ -12,7 +12,7 @@
 # radiation/results/exact and radiation/results/training first. Logs: logs/local-*.out.
 set -e -o pipefail
 cd "$(dirname "$0")"
-STAGE=${1:?"say which stage: exact or train"}
+STAGE=${1:?"say which stage: exact or plugin_vs_learned"}
 
 CORES=$(sysctl -n hw.physicalcpu 2>/dev/null || nproc)
 export JOBS=${JOBS:-$((CORES / 2 > 0 ? CORES / 2 : 1))}
@@ -33,11 +33,11 @@ if [[ $STAGE == exact ]]; then
         'python -u -m scripts.solve_exact all --task {} --num-tasks $JOBS --skip-existing > ../logs/local-exact-{}.out 2>&1'
     python -u -m scripts.pack_exact | tee ../logs/local-exact-check.out
     python -u -m scripts.summarize_draws | tee ../logs/local-exact-summary.out
-elif [[ $STAGE == train ]]; then
+elif [[ $STAGE == plugin_vs_learned ]]; then
     seq 0 $((JOBS - 1)) | xargs -P "$JOBS" -I {} bash -c \
-        'python -u -m scripts.train_grid --task {} --num-tasks $JOBS --skip-existing > ../logs/local-train-{}.out 2>&1'
-    python -u -m scripts.summarize_training | tee ../logs/local-train-summary.out
+        'python -u -m scripts.experiment_plugin_vs_learned --task {} --num-tasks $JOBS --skip-existing > ../logs/local-plugin_vs_learned-{}.out 2>&1'
+    python -u -m scripts.summarize_training | tee ../logs/local-plugin_vs_learned-summary.out
 else
-    echo "unknown stage: $STAGE (exact or train)"; exit 1
+    echo "unknown stage: $STAGE (exact or plugin_vs_learned)"; exit 1
 fi
 echo "$(date)  $STAGE done"

@@ -36,8 +36,8 @@ def curvature_bound(obj):
 
 
 def make_proxy(obj, centers_name, sharpness, start="zero"):
-    """The proxy for results/centers/<centers_name>.npz. Its prototypes start at "zero"; at "single", the
-    best single plan (results/best_single_plan.npy); or at "plugin", the plug-in values: the saved optimal
+    """The proxy for results/centers/<centers_name>.npz. Its prototypes start at "zero"; at "static", the
+    best static plan (results/best_static_plan.npy); or at "plugin", the plug-in values: the saved optimal
     plans at the lambdas in the centers file (results/exact_solves.npz)."""
     centers = np.load(f"results/centers/{centers_name}.npz")["centers"]
     if centers_name.startswith("lambda"):
@@ -45,8 +45,8 @@ def make_proxy(obj, centers_name, sharpness, start="zero"):
     else:
         embed = GradientEmbedding(obj, torch.from_numpy(np.load("results/gradient_directions.npy")))
     B = torch.zeros(obj.n, len(centers), dtype=torch.float64)
-    if start == "single":
-        B += torch.from_numpy(np.load("results/best_single_plan.npy"))[:, None]
+    if start == "static":
+        B += torch.from_numpy(np.load("results/best_static_plan.npy"))[:, None]
     if start == "plugin":
         B += torch.from_numpy(load_exact(centers_name)["x"]).T
     return PrototypeProxy(embed, centers, sharpness, B)

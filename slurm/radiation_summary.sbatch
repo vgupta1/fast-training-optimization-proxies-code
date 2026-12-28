@@ -1,6 +1,6 @@
 #!/bin/bash
 # Step 6: the table that compares the methods on the test draws. It is in the log.
-# From the repo root, once every job of radiation_train.sbatch has finished:
+# From the repo root, once every job of radiation_plugin_vs_learned.sbatch has finished:
 #     sbatch slurm/radiation_summary.sbatch
 #SBATCH --account=guptavis_416
 #SBATCH --partition=main

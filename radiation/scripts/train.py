@@ -29,9 +29,9 @@ def run_name(centers, sharpness, gamma, step, start, center, steps, batch, run):
 def train(obj, L, centers, sharpness, gamma=0.0, step=1.0, start="zero", center="zero", steps=5000, batch=8,
           run=0, num_checkpoints=100, validation_size=200, test_size=200):
     """step is the multiplier of 1 / (L + gamma). center: the penalty pulls the prototypes toward "zero"
-    or toward the best "single" plan."""
+    or toward the best "static" plan."""
     proxy = make_proxy(obj, centers, sharpness, start)
-    c = torch.from_numpy(np.load("results/best_single_plan.npy"))[:, None] if center == "single" else 0.0
+    c = torch.from_numpy(np.load("results/best_static_plan.npy"))[:, None] if center == "static" else 0.0
     sets = {"val": torch.from_numpy(draw_lambdas(validation_size, VALIDATION_SEED)),
             "test": torch.from_numpy(draw_lambdas(test_size, TEST_SEED))}
     # Half of the checkpoints are spaced geometrically (for the fast early progress and log axes), half evenly.
@@ -65,8 +65,8 @@ if __name__ == "__main__":
     ap.add_argument("--sharpness", type=float, required=True)
     ap.add_argument("--gamma", type=float, default=0.0)
     ap.add_argument("--step", type=float, default=1.0, help="multiplier of 1 / (L + gamma); above 1 is outside the theory")
-    ap.add_argument("--start", choices=["zero", "single", "plugin"], default="zero")
-    ap.add_argument("--center", choices=["zero", "single"], default="zero")
+    ap.add_argument("--start", choices=["zero", "static", "plugin"], default="zero")
+    ap.add_argument("--center", choices=["zero", "static"], default="zero")
     ap.add_argument("--steps", type=int, default=5000)
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--run", type=int, default=0, help="number of the run; sets the training draws")

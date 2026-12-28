@@ -6,7 +6,7 @@ each method on the validation draws.
 A method is (centers, plug-in or learned, start, center of the penalty, gamma). With the optimal values at
 the test draws (results/exact_solves.npz), prints the relative suboptimality (mean suboptimality / mean
 optimal value) and the share of the value of knowing lambda that the proxy captures:
-(loss of the best single plan - loss of the proxy) / (loss of the best single plan - optimal value).
+(loss of the best static plan - loss of the proxy) / (loss of the best static plan - optimal value).
 """
 from collections import defaultdict
 from glob import glob
@@ -22,17 +22,17 @@ test_size = runs[0]["test"].shape[1]
 h_star = load_exact("test")["h"][:test_size]
 
 obj = RadiationObjective()
-single = torch.from_numpy(np.load("results/best_single_plan.npy"))[:, None]
+static = torch.from_numpy(np.load("results/best_static_plan.npy"))[:, None]
 lam = torch.from_numpy(draw_lambdas(test_size, TEST_SEED))
 with torch.no_grad():
-    h_single = torch.cat([obj.loss(single.expand(-1, len(l)), l) for l in lam.split(50)]).numpy()
+    h_static = torch.cat([obj.loss(static.expand(-1, len(l)), l) for l in lam.split(50)]).numpy()
 
 methods = defaultdict(list)
 for r in runs:
     kind = "plug-in" if r["steps"] == 0 else f"learned from {r['start']}, toward {r['center']}"
     methods[(str(r["centers"]), kind, float(r["gamma"]))].append(r)
 
-print(f"{len(runs)} runs, {test_size} test draws. Best single plan: test loss {h_single.mean():.2f}; "
+print(f"{len(runs)} runs, {test_size} test draws. Best static plan: test loss {h_static.mean():.2f}; "
       f"optimal value {h_star.mean():.2f}")
 print(f"{'centers':>14s} {'prototypes':>34s} {'gamma':>6s} {'sharp':>6s} {'step':>5s} {'val loss':>9s} "
       f"{'test loss':>10s} {'(se)':>7s} {'worst':>8s} {'rel subopt %':>12s} {'share %':>8s}")
@@ -42,4 +42,4 @@ for (centers, kind, gamma), group in sorted(methods.items()):
     line = (f"{centers:>14s} {kind:>34s} {gamma:6g} {float(best['sharpness']):6g} {float(best['step']):5g} "
             f"{best['val'][-1].mean():9.2f} {test.mean():10.2f} {test.std(ddof=1) / len(test) ** 0.5:7.2f} {test.max():8.1f}")
     print(line + f" {100 * (test - h_star).mean() / h_star.mean():12.1f}"
-                 f" {100 * (h_single - test).mean() / (h_single - h_star).mean():8.1f}")
+                 f" {100 * (h_static - test).mean() / (h_static - h_star).mean():8.1f}")

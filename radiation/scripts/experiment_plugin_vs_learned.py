@@ -1,10 +1,10 @@
-"""The first experiment: plug-in against learned prototypes, with the same centers and softmax weights
+"""Experiment 1: plug-in against learned prototypes, with the same centers and softmax weights
 (k-means in the gradient embedding), over a grid of sharpness, penalty gamma and step size.
 18 plug-in runs (no training) and 540 training runs of about 20 minutes each on 2 cores.
 
-  python -m scripts.train_grid --list                      # print the grid
-  python -m scripts.train_grid --task 3 --num-tasks 60     # runs 3, 63, 123, ...
-  python -m scripts.train_grid --plugin-only               # just the 18 plug-in runs (a few minutes)
+  python -m scripts.experiment_plugin_vs_learned --list                      # print the grid
+  python -m scripts.experiment_plugin_vs_learned --task 3 --num-tasks 60     # runs 3, 63, 123, ...
+  python -m scripts.experiment_plugin_vs_learned --plugin-only               # just the 18 plug-in runs (a few minutes)
 
 Sharpness and step size are tuned on the validation draws, separately for every q, every gamma, and for
 plug-in and learned prototypes; scripts.summarize_training does the selection.
