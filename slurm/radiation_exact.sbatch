@@ -7,7 +7,7 @@
 #SBATCH --partition=main
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
-#SBATCH --cpus-per-task=2
+#SBATCH --cpus-per-task=4
 #SBATCH --mem=8G
 #SBATCH --job-name=rad-exact
 #SBATCH --time=1:30:00
@@ -17,6 +17,6 @@
 set -e
 source slurm/modules.sh
 source $HOME/envs/optproxies/bin/activate
-export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+export OMP_NUM_THREADS=2   # with 4 cores: a solve is about 5 times slower when threads equal cores (see the README)
 cd radiation
 python -u -m scripts.solve_exact all --task $SLURM_ARRAY_TASK_ID --num-tasks $SLURM_ARRAY_TASK_COUNT

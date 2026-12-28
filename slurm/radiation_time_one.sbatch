@@ -2,9 +2,11 @@
 # Time one exact solve with 1, 2 and 4 threads. Saves nothing; the times are in the log.
 # To see how the time depends on the cores that Slurm gives the job, also run it with 2 cores:
 #     sbatch --cpus-per-task=2 slurm/radiation_time_one.sbatch
-# Measured on 12/28/2026 (AMD EPYC 7513), same solve: 4 cores and 2 threads, 27 seconds; 4 cores and
-# 4 threads, 154 seconds; in the array jobs, 2 cores and 2 threads, 123 seconds.
-# From the repo root:  sbatch slurm/radiation_time_one.sbatch
+# Measured on 12/28/2026 (AMD EPYC 7513), seconds for the same solve:
+#     4 cores: 40 (1 thread), 27 (2 threads), 157 (4 threads)
+#     2 cores: 42 (1 thread), 127 (2 threads), 43 (4 threads)
+# So a solve is about 5 times slower when threads equal cores. We did not look for the reason; the
+# other batch files ask for 4 cores and use 2 threads.
 #SBATCH --account=guptavis_416
 #SBATCH --partition=main
 #SBATCH --nodes=1

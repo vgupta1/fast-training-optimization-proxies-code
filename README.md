@@ -117,18 +117,25 @@ Steps 3 and 4, if needed (steps 1 and 2 take minutes: run them as on one compute
     sbatch slurm/radiation_exact.sbatch               # step 3: 20 jobs
     sbatch slurm/radiation_exact_check.sbatch         # step 4, after every job of step 3 has finished
 
-To time one exact solve with 1, 2 and 4 threads: `sbatch slurm/radiation_time_one.sbatch`. The time
-depends strongly on the threads and on the cores that Slurm gives the job. On 12/28/2026 (AMD EPYC 7513)
-the same solve took 27 seconds with 4 cores and 2 threads, 154 seconds with 4 cores and 4 threads, and
-123 seconds in the array jobs with 2 cores and 2 threads. We have not yet found the reason.
+The batch files ask for 4 cores per job and use 2 threads. On CARC an exact solve is about 5 times
+slower when the number of threads equals the number of cores given to the job. Seconds for the same
+solve on 12/28/2026 (AMD EPYC 7513), from `sbatch slurm/radiation_time_one.sbatch`:
+
+| | 1 thread | 2 threads | 4 threads |
+|---|---|---|---|
+| 4 cores | 40 | 27 | 157 |
+| 2 cores | 42 | 127 | 43 |
+
+We did not look for the reason. The solve times saved in `results/exact_solves.npz` are from 12/26/2026
+with 4 cores and 4 threads, the slow setting, so they overstate the cost of a solve.
 
 How long to wait, once the jobs have started (time in the queue comes on top):
 
 | Batch file | Jobs | Each job takes | Source |
 |---|---|---|---|
 | `setup_env.sh` | | a few minutes | |
-| `radiation_time_one` | 1 | about 6 minutes | run on 12/28/2026 with 2 and 4 threads |
-| `radiation_exact` | 20 | 35 to 45 minutes | measured twice: 12/26/2026 (4 cores, 4 threads) and 12/28/2026 (2 cores, 2 threads), about 2 minutes per solve both times |
+| `radiation_time_one` | 1 | about 5 minutes | measured 12/28/2026 |
+| `radiation_exact` | 20 | about 10 minutes | estimate for 4 cores and 2 threads, from 27 seconds for one solve. Measured at the slow settings (12/26 and 12/28/2026): 35 to 45 minutes |
 | `radiation_exact_check` | 1 | about 2 minutes | estimate |
 | `radiation_plugin_vs_learned` | 60 | about 3 hours | estimate from 20 minutes per run on 2 cores elsewhere; not yet run on CARC |
 | `radiation_summary` | 1 | about 2 minutes | estimate |
