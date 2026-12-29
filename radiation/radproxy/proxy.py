@@ -52,6 +52,15 @@ class GradientEmbedding:
         return sum(torch.relu(dose - lam[:, [j]] / self.fractions) @ rows for j, dose, rows in self.terms)
 
 
+def load_embedding(obj, name):
+    """The embedding named in a centers file: "lambda", or "gradient" with the saved PCA directions."""
+    if name == "lambda":
+        return ScaledLambda()
+    if name == "gradient":
+        return GradientEmbedding(obj, torch.from_numpy(np.load("results/gradient_directions.npy")))
+    raise ValueError(f"unknown embedding: {name}")
+
+
 def load_probe_plans():
     """The optimal plans at the strictest, middle and loosest lambda: n x 3."""
     return torch.from_numpy(np.load("data/probe_plans.npy"))

@@ -17,10 +17,8 @@ import numpy as np
 import torch
 
 from radproxy.lbfgs import optimal_plan
-from radproxy.objective import TEST_SEED, RadiationObjective, draw_lambdas
+from radproxy.objective import TEST_SEED, TEST_SIZE, RadiationObjective, draw_lambdas
 from radproxy.provenance import provenance
-
-TEST_SIZE = 200
 
 
 def set_names():

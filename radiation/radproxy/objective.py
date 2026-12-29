@@ -57,11 +57,19 @@ HIGH = np.array([t[3] for t in THRESHOLDS], dtype=float)
 TEST_SEED = 20261218
 VALIDATION_SEED = 20261223
 TRAINING_SEED = 20261224   # plus the number of the training run
+TEST_SIZE = 200            # the test draws have exact solves (results/exact_solves.npz)
+VALIDATION_SIZE = 200
+
+
+def sample_lambdas(rng, count):
+    """The next `count` independent draws from P_lambda, one per row, from the generator rng. This is the
+    only place that defines P_lambda: fixed sets (draw_lambdas) and training batches both call it."""
+    return rng.uniform(LOW, HIGH, size=(count, len(LOW)))
 
 
 def draw_lambdas(count, seed):
-    """Independent draws from P_lambda, one per row. With the same seed, a larger count only adds rows."""
-    return np.random.default_rng(seed).uniform(LOW, HIGH, size=(count, len(LOW)))
+    """A fixed set of draws from P_lambda, one per row. With the same seed, a larger count only adds rows."""
+    return sample_lambdas(np.random.default_rng(seed), count)
 
 
 def to_torch(A):
