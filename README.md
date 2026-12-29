@@ -22,10 +22,11 @@ Run the Python commands from `radiation/`. The files:
 | `radproxy/objective.py` | The 16 thresholds, the distribution of lambda, and h(x, lambda) in PyTorch |
 | `radproxy/lbfgs.py` | Exact solves with L-BFGS (about a minute each on 2 cores); `load_exact`, which reads the saved exact solves (`results/exact_solves.npz`); and the best static plan: the one plan, used for every lambda, with the smallest expected loss |
 | `radproxy/proxy.py` | The proxy: embeddings of lambda, k-means centers, softmax weights, mixture of prototypes. The gradient embedding reads the probe plans (step 1); a proxy is built from the saved directions and centers (step 2) |
-| `radproxy/training.py` | Projected SGD on the prototypes, with the penalty gamma; the curvature bound L that sets the step size. Builds each proxy from the outputs of steps 2 and 4 |
+| `radproxy/training.py` | Projected SGD on the prototypes, with the penalty gamma; the curvature bound L and the mixing constant C that set the unit of the step size, 1 / (C L + gamma). Builds each proxy from the outputs of steps 2 and 4 |
+| `radproxy/summary.py` | Groups training runs into methods, chooses tuning parameters on the validation draws, and computes the reported statistics |
 | `radproxy/provenance.py` | Lists the git commit, computer, number of threads and library versions; every script saves this record next to its results |
 | `scripts/make_probe_plans.py` | Step 1 |
-| `scripts/make_centers.py`, `scripts/make_static_plan.py` | Step 2 |
+| `scripts/make_centers.py`, `scripts/make_static_plan.py`, `scripts/make_curvature_bound.py` | Step 2 |
 | `scripts/solve_exact.py` | Step 3 |
 | `scripts/pack_exact.py`, `scripts/summarize_draws.py` | Step 4 |
 | `scripts/train.py` | One training run; records validation and test losses along the way. Used by step 5 |
@@ -43,10 +44,10 @@ h, or to the distribution of lambda. The last column says which later steps use 
 | Step | Required? | Script | What it computes | Needed by step(s) |
 |---|---|---|---|---|
 | 1 | optional | `make_probe_plans` | Optimal plans at three values of lambda | 2, 5 |
-| 2 | optional | `make_centers`, `make_static_plan` | The centers of every architecture, and the best static plan | 3, 4, 5, 6 |
+| 2 | optional | `make_centers`, `make_static_plan`, `make_curvature_bound` | The centers of every architecture, the best static plan, and the curvature bound L | 3, 4, 5, 6 |
 | 3 | optional | `solve_exact all` | 375 exact solves: test draws and plug-in prototypes | 4 |
 | 4 | optional | `pack_exact`, `summarize_draws` | A check of those solves against the saved ones | 5, 6 |
-| 5 | **required** | `experiment_plugin_vs_learned` | Experiment 1: plug-in against learned prototypes | 6 |
+| 5 | **required** | `experiment_plugin_vs_learned` | Experiment 1: plug-in against learned prototypes, in two stages (tuning, then new training seeds) | 6 |
 | 6 | **required** | `summarize_training` | The table of results | |
 
 **Step 1.** The optimal plans at the strictest, middle and loosest lambda. The gradient embedding
@@ -56,8 +57,10 @@ Writes `data/probe_plans.npy` (in the repo).
 **Step 2.** `make_centers`: the principal directions of the gradient embedding; then, for every
 architecture (three embeddings, q = 5, 10, 20), the centers that define the softmax weights and the
 lambda at which each plug-in prototype is solved. `make_static_plan`: the best static plan, which is
-the benchmark that a proxy has to beat.
-Writes `results/gradient_directions.npy`, `results/centers/*.npz`, `results/best_static_plan.npy` (in the repo).
+the benchmark that a proxy has to beat. `make_curvature_bound`: L, a bound on the curvature of h that
+holds for every plan and every lambda.
+Writes `results/gradient_directions.npy`, `results/centers/*.npz`, `results/best_static_plan.npy`,
+`results/curvature_bound.npy` (in the repo).
 
 **Step 3.** Exact solves at the 200 test draws of lambda and at the 175 lambdas of the plug-in prototypes.
 Writes `results/exact/`, one file per solve (not in the repo).
@@ -68,12 +71,25 @@ which replaces the saved solves. `summarize_draws` prints solve times, how often
 and how far the best static plan is from optimal.
 Writes `results/exact_solves.npz` (in the repo), only with `--write`.
 
-**Step 5.** Experiment 1: 18 plug-in runs and 540 training runs with the same centers and softmax
-weights, over a grid of sharpness, penalty gamma and step size.
+**Step 5.** Experiment 1: plug-in against learned prototypes with the same centers and softmax weights
+(k-means in the gradient embedding, q = 5, 10, 20). Stage 1, tuning: 18 plug-in runs and 540 training
+runs over a grid of sharpness, penalty gamma and step size, one training seed each. Stage 2, reporting:
+for each q and gamma, the sharpness and step size with the lowest loss on the validation draws, rerun with
+10 new training seeds (180 runs). Stage 2 needs every run of stage 1.
 Writes `results/training/`, one file per run (not in the repo).
 
-**Step 6.** Chooses sharpness and step size on the validation draws, then compares the methods on the
-test draws. Prints a table.
+The step size is a multiple (0.5, 1, 2, 4, 8) of 1 / (C L + gamma), the step of our theorems: L bounds
+the curvature of h, and C, the largest eigenvalue of E[phi phi^T], accounts for the mixing weights. The
+bound is loose, so multiples above 1 are stable; in short tests on 12/29/2026 (two architectures, from
+zero) 6 was stable and 8 was not. A run whose validation objective rises to 3 times its lowest value so
+far is stopped and marked as diverged.
+
+**Step 6.** Chooses sharpness and step size on the validation draws of stage 1, then compares the methods
+on the test draws: for learned prototypes, the average and the standard deviation over the 10 seeds of
+stage 2, and the difference from plug-in paired draw by draw. Also reports the rows with gamma chosen on
+the validation draws, whether a chosen value is at the end of its grid, and whether the validation loss
+was still falling at the end of training. Stops if a run is missing.
+Prints a table and writes `results/plugin_vs_learned.csv`.
 
 Every saved solve and training run records the git commit, the computer, the number of threads and the
 library versions.
@@ -87,10 +103,10 @@ differ from the saved ones by more than 1e-5 of their size.
 From `radiation/`:
 
     python -m scripts.experiment_plugin_vs_learned --plugin-only   # step 5, only the 18 plug-in runs: a few minutes
-    python -m scripts.train gradient_q5 --sharpness 3 --step 16   # step 5, one training run: about 20 minutes
-    python -m scripts.summarize_training          # step 6, for the runs so far
+    python -m scripts.train gradient_q5 --sharpness 3 --step 4    # step 5, one training run: about 15 minutes
+    python -m scripts.summarize_training --stage 1 --partial      # step 6, for the runs of stage 1 so far
 
-The whole of step 5 is 558 runs, about 190 hours on 2 cores. From the repo root, several runs at a time:
+The whole of step 5 is 558 + 180 runs, about 250 hours on 2 cores. From the repo root, several runs at a time:
 
     bash run_local.sh plugin_vs_learned           # steps 5 and 6; see the top of the file for options
 
@@ -99,6 +115,7 @@ Steps 1 to 4, if needed:
     python -m scripts.make_probe_plans            # step 1, about 3 minutes
     python -m scripts.make_centers                # step 2, about a minute
     python -m scripts.make_static_plan            # step 2, about a minute
+    python -m scripts.make_curvature_bound        # step 2, a few seconds
     bash ../run_local.sh exact                    # steps 3 and 4: about 10 hours on 2 cores, less with more
     python -m scripts.pack_exact --write          # step 4, only after a change: replace the saved solves
 
@@ -109,25 +126,32 @@ line. Each `sbatch` command prints a job number; wait until `squeue -u $USER` no
 before submitting the next step. Output is in `logs/`.
 
     bash slurm/setup_env.sh                           # once: Python environment with the versions in requirements.txt; runs the tests
-    sbatch slurm/radiation_plugin_vs_learned.sbatch   # step 5: 60 jobs
-    sbatch slurm/radiation_summary.sbatch             # step 6, after every job of step 5 has finished
+    sbatch slurm/radiation_plugin_vs_learned.sbatch         # step 5, stage 1: 558 jobs, one run each
+    sbatch slurm/radiation_plugin_vs_learned_seeds.sbatch   # step 5, stage 2: 180 jobs, after every job of stage 1 has finished
+    sbatch slurm/radiation_summary.sbatch                   # step 6, after every job of stage 2 has finished
 
 Steps 3 and 4, if needed (steps 1 and 2 take minutes: run them as on one computer, in an interactive job):
 
     sbatch slurm/radiation_exact.sbatch               # step 3: 20 jobs
     sbatch slurm/radiation_exact_check.sbatch         # step 4, after every job of step 3 has finished
 
-The batch files ask for 4 cores per job and use 2 threads. On CARC an exact solve is about 5 times
-slower when the number of threads equals the number of cores given to the job. Seconds for the same
-solve on 12/28/2026 (AMD EPYC 7513), from `sbatch slurm/radiation_time_one.sbatch`:
+Every batch file asks for 1 core and uses 1 thread, and the array jobs run one training run per job, at
+most 100 at a time (`%100` in the `--array` line). CARC bills for what a job reserves (1 unit per core
+and per 4 GB, per minute) and, according to its staff on the user forum (August 2024), runs at most 100
+jobs per user at once; its Running Jobs page still says 500. To see the limits in force:
+`sacctmgr show qos` and `scontrol show config | grep MaxArraySize`.
+
+We chose 1 thread after timing one exact solve with threads set by hand: with several threads the time
+was erratic. Seconds for the same solve on 12/28/2026 (AMD EPYC 7513); 1 core with 1 thread has not been
+timed yet (`sbatch slurm/radiation_time_one.sbatch`):
 
 | | 1 thread | 2 threads | 4 threads |
 |---|---|---|---|
 | 4 cores | 40 | 27 | 157 |
 | 2 cores | 42 | 127 | 43 |
 
-We did not look for the reason. The solve times saved in `results/exact_solves.npz` are from 12/26/2026
-with 4 cores and 4 threads, the slow setting, so they overstate the cost of a solve.
+We did not look for the reason for the slow cases. The solve times saved in `results/exact_solves.npz`
+are from 12/26/2026 with 4 cores and 4 threads, a slow setting, so they overstate the cost of a solve.
 
 How long to wait, once the jobs have started (time in the queue comes on top):
 
@@ -135,13 +159,14 @@ How long to wait, once the jobs have started (time in the queue comes on top):
 |---|---|---|---|
 | `setup_env.sh` | | a few minutes | |
 | `radiation_time_one` | 1 | about 5 minutes | measured 12/28/2026 |
-| `radiation_exact` | 20 | about 10 minutes | estimate for 4 cores and 2 threads, from 27 seconds for one solve. Measured at the slow settings (12/26 and 12/28/2026): 35 to 45 minutes |
+| `radiation_exact` | 20 | about 15 minutes | estimate for 1 thread, from 40 seconds for one solve. Measured at the slow settings (12/26 and 12/28/2026): 35 to 45 minutes |
 | `radiation_exact_check` | 1 | about 2 minutes | estimate |
-| `radiation_plugin_vs_learned` | 60 | about 3 hours | estimate from 20 minutes per run on 2 cores elsewhere; not yet run on CARC |
+| `radiation_plugin_vs_learned` | 558, 100 at a time | 15 to 30 minutes | estimate from 15 minutes per run on 2 cores elsewhere (11 of training, 4 of evaluation); not yet run on CARC |
+| `radiation_plugin_vs_learned_seeds` | 180, 100 at a time | 15 to 30 minutes | same estimate |
 | `radiation_summary` | 1 | about 2 minutes | estimate |
 
-If a job stops at its time limit, add `--skip-existing` to the last line of its batch file and submit it
-again; finished solves and runs are kept. This is safe only if the code and the distribution of lambda
+If a job fails or stops at its time limit, add `--skip-existing` to the last line of its batch file and
+submit it again; finished solves and runs are kept. This is safe only if the code and the distribution of lambda
 have not changed.
 
 ### Rebuilding the data

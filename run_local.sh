@@ -4,7 +4,8 @@
 # From the repo root, in the Python environment of requirements.txt (Intel Mac: requirements-mac.txt):
 #
 #     bash run_local.sh exact          # steps 3 and 4: the 375 exact solves, then the check (about 10 hours / JOBS)
-#     bash run_local.sh plugin_vs_learned   # steps 5 and 6: the 558 runs of experiment 1, then the table (about 190 hours / JOBS)
+#     bash run_local.sh plugin_vs_learned   # steps 5 and 6: experiment 1 (558 tuning runs, then 180 runs with new
+#                                           #   training seeds), then the table (about 250 hours / JOBS)
 #     JOBS=3 bash run_local.sh exact   # three tasks at a time (default: half the cores); each uses two cores
 #
 # Finished solves and runs are kept, so after an interruption run the same command again. This is safe
@@ -34,8 +35,11 @@ if [[ $STAGE == exact ]]; then
     python -u -m scripts.pack_exact | tee ../logs/local-exact-check.out
     python -u -m scripts.summarize_draws | tee ../logs/local-exact-summary.out
 elif [[ $STAGE == plugin_vs_learned ]]; then
-    seq 0 $((JOBS - 1)) | xargs -P "$JOBS" -I {} bash -c \
-        'python -u -m scripts.experiment_plugin_vs_learned --task {} --num-tasks $JOBS --skip-existing > ../logs/local-plugin_vs_learned-{}.out 2>&1'
+    for STAGE_NUMBER in 1 2; do   # stage 2 needs every run of stage 1
+        export STAGE_NUMBER
+        seq 0 $((JOBS - 1)) | xargs -P "$JOBS" -I {} bash -c \
+            'python -u -m scripts.experiment_plugin_vs_learned --stage $STAGE_NUMBER --task {} --num-tasks $JOBS --skip-existing > ../logs/local-plugin_vs_learned-stage$STAGE_NUMBER-{}.out 2>&1'
+    done
     python -u -m scripts.summarize_training | tee ../logs/local-plugin_vs_learned-summary.out
 else
     echo "unknown stage: $STAGE (exact or plugin_vs_learned)"; exit 1
