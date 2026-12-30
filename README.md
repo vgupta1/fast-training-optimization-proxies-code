@@ -139,10 +139,11 @@ Steps 3 and 4, if needed (steps 1 and 2 take minutes: run them as on one compute
 
 Every batch file asks for 1 core and uses 1 thread, and the array jobs run one training run per job, at
 most 100 at a time (`%100` in the `--array` line). CARC bills for what a job reserves (1 unit per core
-and per 4 GB, per minute). On 12/30/2026 its `normal` service class allowed each user 100 running jobs,
-5,000 submitted jobs and 2,000 cores (`sacctmgr show qos`, columns MaxJobsPU, MaxSubmitPU, MaxTRESPU);
-its Running Jobs page still said 500 running jobs. The largest array it accepts:
-`scontrol show config | grep MaxArraySize` (not yet checked; we need 558).
+and per 4 GB, per minute). On 12/30/2026 its `normal` service class, the one our account uses, allowed
+each user 100 running jobs, 5,000 submitted jobs and 2,000 cores (`sacctmgr show qos`, columns MaxJobsPU,
+MaxSubmitPU, MaxTRESPU; `sacctmgr show assoc user=$USER format=account,partition,qos`); its Running Jobs
+page still said 500 running jobs. Arrays can have up to 5,001 jobs (`scontrol show config | grep
+MaxArraySize`); our largest has 558.
 
 We chose 1 thread after timing one exact solve with threads set by hand: with several threads the time
 was erratic. Seconds for the same solve on 12/28/2026 (AMD EPYC 7513); 1 core with 1 thread has not been
