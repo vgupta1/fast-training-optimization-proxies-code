@@ -12,7 +12,7 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=8G
 #SBATCH --job-name=rad-seeds
-#SBATCH --time=2:00:00
+#SBATCH --time=12:00:00
 #SBATCH --array=0-179%100
 #SBATCH --output=logs/%x-%A_%a.out
 

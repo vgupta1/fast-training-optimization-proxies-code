@@ -5,7 +5,8 @@
 # Measured on 12/28/2026 (AMD EPYC 7513), seconds for the same solve, with threads set by hand:
 #     4 cores: 40 (1 thread), 27 (2 threads), 157 (4 threads)
 #     2 cores: 42 (1 thread), 127 (2 threads), 43 (4 threads)
-# We did not look for the reason for the slow cases. 1 core with 1 thread has not been timed yet.
+# We did not look for the reason for the slow cases. 1 core with 1 thread: 58 on 12/30/2026, while about
+# 100 of our training jobs were running.
 #SBATCH --account=guptavis_416
 #SBATCH --partition=main
 #SBATCH --nodes=1
