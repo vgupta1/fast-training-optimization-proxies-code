@@ -26,12 +26,10 @@ import argparse
 import csv
 
 import numpy as np
-import torch
 
-from radproxy.lbfgs import load_exact
-from radproxy.objective import TEST_SEED, TEST_SIZE, RadiationObjective, draw_lambdas
-from radproxy.summary import (at_edge, best_on_validation, late_change, load_runs, other_seeds, paired_difference,
-                              loss_statistics, tuning_groups)
+from radproxy.objective import TEST_SIZE, RadiationObjective
+from radproxy.summary import (at_edge, best_on_validation, late_change, load_runs, loss_statistics, other_seeds,
+                              paired_difference, references_at_test_draws, tuning_groups)
 from scripts.experiment_plugin_vs_learned import STAGE_1, TUNED, stage_2
 
 
@@ -100,12 +98,7 @@ if __name__ == "__main__":
 
     stage_1_runs = load_runs(STAGE_1, args.partial)
     stage_2_runs = load_runs(stage_2(stage_1_runs), args.partial) if args.stage == 2 else []
-    h_star = load_exact("test")["h"][:TEST_SIZE]
-    obj = RadiationObjective()
-    static = torch.from_numpy(np.load("results/best_static_plan.npy"))[:, None]
-    lam = torch.from_numpy(draw_lambdas(TEST_SIZE, TEST_SEED))
-    with torch.no_grad():
-        h_static = torch.cat([obj.loss(static.expand(-1, len(l)), l) for l in lam.split(50)]).numpy()
+    h_star, h_static = references_at_test_draws(RadiationObjective())
 
     print(f"{len(stage_1_runs)} of {len(STAGE_1)} runs of stage 1, {len(stage_2_runs)} runs of stage 2, "
           f"{TEST_SIZE} test draws. Best static plan: test loss {h_static.mean():.2f}; optimal value {h_star.mean():.2f}")

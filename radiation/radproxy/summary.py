@@ -8,7 +8,10 @@ only for reporting.
 from collections import defaultdict
 
 import numpy as np
+import torch
 
+from .lbfgs import load_exact
+from .objective import TEST_SEED, TEST_SIZE, draw_lambdas
 from .training import DEFAULTS, run_path
 
 SETTINGS = ("centers", "sharpness", *DEFAULTS)   # every setting of a run, the training seed (run) included
@@ -26,6 +29,17 @@ def load_runs(configs, partial=False):
             if not partial:
                 raise
     return runs
+
+
+def references_at_test_draws(obj):
+    """At the test draws: the optimal values (from the saved exact solves) and the losses of the best
+    static plan."""
+    h_star = load_exact("test")["h"][:TEST_SIZE]
+    static = torch.from_numpy(np.load("results/best_static_plan.npy"))[:, None]
+    lam = torch.from_numpy(draw_lambdas(TEST_SIZE, TEST_SEED))
+    with torch.no_grad():
+        h_static = torch.cat([obj.loss(static.expand(-1, len(l)), l) for l in lam.split(50)]).numpy()
+    return h_star, h_static
 
 
 def method_of(run, tuned):
