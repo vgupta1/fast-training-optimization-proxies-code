@@ -21,13 +21,15 @@ import torch
 from radproxy.objective import (TEST_SEED, TEST_SIZE, VALIDATION_SEED, VALIDATION_SIZE, RadiationObjective,
                                 draw_lambdas)
 from radproxy.provenance import provenance
-from radproxy.training import CURVATURE_FILE, DEFAULTS, losses, make_proxy, mixing_constant, penalty, run_path, sgd
+from radproxy.training import (CURVATURE_FILE, DEFAULTS, losses, make_proxy, mixing_constant, penalty, run_path, sgd,
+                               unstable)
 
 NUM_CHECKPOINTS = 100
 # A run stops when its validation objective exceeds STOP_FACTOR times its lowest value so far. In short runs
 # from zero on 12/29/2026 (two architectures), it never exceeded 1.3 times at a stable step size (multiplier
-# 6) and reached 3.3 to 28 times within 300 steps at unstable ones (multipliers 8 and 11).
-STOP_FACTOR = 3
+# 6) and reached 3.3 to 28 times within 300 steps at unstable ones (multipliers 8 and 11). Stopping only
+# saves time: an unstable run that is not stopped loses the selection on the validation draws anyway.
+STOP_FACTOR = 4
 
 
 def checkpoint_steps(steps, count):
@@ -55,28 +57,28 @@ def train(obj, config):
     sets = {"val": torch.from_numpy(draw_lambdas(VALIDATION_SIZE, VALIDATION_SEED)),
             "test": torch.from_numpy(draw_lambdas(TEST_SIZE, TEST_SEED))}
     record = {"val": [], "test": [], "penalty": [], "seconds": []}
-    start_time, evaluation_seconds = time.time(), 0.0
+    start_time, evaluation_seconds, stopped = time.time(), 0.0, False
 
     def at_checkpoint(step_number):
         """Record the losses. Returns False, which stops the run, when the validation objective (loss plus
         penalty) exceeds STOP_FACTOR times its lowest value so far: with too large a step the loss does not
         become infinite; it oscillates far above the losses of a stable run and makes no progress."""
-        nonlocal evaluation_seconds
+        nonlocal evaluation_seconds, stopped
         now = time.time()
         record["seconds"].append(now - start_time - evaluation_seconds)   # training only
         for name, lam in sets.items():
             record[name].append(losses(obj, proxy, lam))
         record["penalty"].append(penalty(proxy, c["gamma"], center).item())
         evaluation_seconds += time.time() - now
-        objective = [v.mean() + p for v, p in zip(record["val"], record["penalty"])]
-        return objective[-1] <= STOP_FACTOR * min(objective)
+        stopped = unstable([v.mean() + p for v, p in zip(record["val"], record["penalty"])], STOP_FACTOR)
+        return not stopped
 
     checkpoints = checkpoint_steps(c["steps"], NUM_CHECKPOINTS)
     history = sgd(obj, proxy, c["gamma"], step_size, c["steps"], c["batch"], c["run"], center, checkpoints, at_checkpoint)
-    diverged = len(history) < c["steps"]   # stopped early: by the rule above, or the loss was not finite
+    diverged = stopped or len(history) < c["steps"]   # stopped by the rule above, or the loss was not finite
     os.makedirs("results/training", exist_ok=True)
     np.savez(run_path(c), **c, L=L, C=C, step_size=step_size, checkpoints=checkpoints[:len(record["val"])],
-             diverged=diverged, train=history, B=proxy.B.detach().numpy(),
+             diverged=diverged, stop_factor=STOP_FACTOR, train=history, B=proxy.B.detach().numpy(),
              **{k: np.array(v) for k, v in record.items()}, **provenance())
     print(f"{os.path.basename(run_path(c))}: validation loss {record['val'][-1].mean():.2f}, "
           f"test loss {record['test'][-1].mean():.2f}{' (DIVERGED)' if diverged else ''}, "

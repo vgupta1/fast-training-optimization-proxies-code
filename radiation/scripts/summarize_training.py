@@ -1,9 +1,9 @@
 """The table of experiment 1: plug-in against learned prototypes on the test draws.
-Prints it and writes results/plugin_vs_learned.csv.
+Prints it and writes results/plugin_vs_learned_stage<1 or 2>.csv.
 
   python -m scripts.summarize_training              # after stage 2: learned rows average 10 training seeds
   python -m scripts.summarize_training --stage 1    # after stage 1: every row is its tuning run (one seed)
-  python -m scripts.summarize_training --stage 1 --partial   # the runs so far
+  python -m scripts.summarize_training --stage 1 --partial   # the runs so far; prints only
 
 Reads exactly the runs of scripts.experiment_plugin_vs_learned and stops if one is missing (unless
 --partial). Sharpness and step size are chosen on the validation draws, for every q and gamma; the rows
@@ -31,12 +31,11 @@ from radproxy.summary import (at_edge, best_on_validation, late_change, load_run
                               loss_statistics, tuning_groups)
 from scripts.experiment_plugin_vs_learned import STAGE_1, TUNED, stage_2
 
-CSV_FILE = "results/plugin_vs_learned.csv"
-
 
 def table(stage_1_runs, stage_2_runs, h_star, h_static):
     """One row (a dictionary) per method, first with gamma fixed, then with gamma tuned. With no stage 2
-    runs, a row reports its tuning run."""
+    runs at all, a row reports its tuning run; a learned method whose stage 2 runs are missing (--partial)
+    gets seeds = 0 and no test statistics."""
     plugin = {r["centers"]: r for r in map(best_on_validation, tuning_groups(stage_1_runs, TUNED).values())
               if r is not None and r["steps"] == 0}
     rows = []
@@ -53,11 +52,14 @@ def table(stage_1_runs, stage_2_runs, h_star, h_static):
                 rows.append({**row, "edge": "no stable run"})
                 continue
             reported = other_seeds(stage_2_runs, chosen) if learned and stage_2_runs else [chosen]
-            stats = [loss_statistics(r["test"][-1], h_star, h_static) for r in reported]
             row.update(gamma=chosen["gamma"], sharpness=chosen["sharpness"], step=chosen["step"],
                        edge=" ".join(at_edge(chosen, group, tuned)), val_loss=chosen["val"][-1].mean(),
-                       late_change=late_change(chosen) if learned else np.nan,
-                       seeds=len(reported), diverged_seeds=sum(r["diverged"] for r in reported),
+                       late_change=late_change(chosen) if learned else np.nan, seeds=len(reported))
+            if not reported:
+                rows.append(row)
+                continue
+            stats = [loss_statistics(r["test"][-1], h_star, h_static) for r in reported]
+            row.update(diverged_seeds=sum(r["diverged"] for r in reported),
                        **{k: np.mean([s[k] for s in stats]) for k in stats[0]},
                        test_loss_sd=np.std([s["test_loss"] for s in stats], ddof=1) if len(stats) > 1 else np.nan)
             if learned and row["centers"] in plugin:
@@ -89,7 +91,8 @@ def print_table(rows):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--stage", type=int, choices=[1, 2], default=2)
-    ap.add_argument("--partial", action="store_true", help="summarize the runs so far instead of stopping at a missing one")
+    ap.add_argument("--partial", action="store_true",
+                    help="summarize the runs so far instead of stopping at a missing one; writes no file")
     args = ap.parse_args()
 
     stage_1_runs = load_runs(STAGE_1, args.partial)
@@ -105,8 +108,10 @@ if __name__ == "__main__":
           f"{TEST_SIZE} test draws. Best static plan: test loss {h_static.mean():.2f}; optimal value {h_star.mean():.2f}")
     rows = table(stage_1_runs, stage_2_runs, h_star, h_static)
     print_table(rows)
-    with open(CSV_FILE, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["gamma_tuned"] + [k for k, _ in COLUMNS])
-        writer.writeheader()
-        writer.writerows(rows)
-    print(f"\nwrote {CSV_FILE}")
+    if not args.partial:
+        csv_file = f"results/plugin_vs_learned_stage{args.stage}.csv"
+        with open(csv_file, "w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=["gamma_tuned"] + [k for k, _ in COLUMNS])
+            writer.writeheader()
+            writer.writerows(rows)
+        print(f"\nwrote {csv_file}")

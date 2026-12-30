@@ -81,15 +81,15 @@ Writes `results/training/`, one file per run (not in the repo).
 The step size is a multiple (0.5, 1, 2, 4, 8) of 1 / (C L + gamma), the step of our theorems: L bounds
 the curvature of h, and C, the largest eigenvalue of E[phi phi^T], accounts for the mixing weights. The
 bound is loose, so multiples above 1 are stable; in short tests on 12/29/2026 (two architectures, from
-zero) 6 was stable and 8 was not. A run whose validation objective rises to 3 times its lowest value so
-far is stopped and marked as diverged.
+zero) 6 was stable and 8 was not. A run whose validation objective rises above 4 times its lowest value
+so far is stopped and marked as diverged; this only saves time, since such a run would not be selected.
 
 **Step 6.** Chooses sharpness and step size on the validation draws of stage 1, then compares the methods
 on the test draws: for learned prototypes, the average and the standard deviation over the 10 seeds of
 stage 2, and the difference from plug-in paired draw by draw. Also reports the rows with gamma chosen on
 the validation draws, whether a chosen value is at the end of its grid, and whether the validation loss
 was still falling at the end of training. Stops if a run is missing.
-Prints a table and writes `results/plugin_vs_learned.csv`.
+Prints a table and writes `results/plugin_vs_learned_stage2.csv`.
 
 Every saved solve and training run records the git commit, the computer, the number of threads and the
 library versions.
@@ -106,7 +106,7 @@ From `radiation/`:
     python -m scripts.train gradient_q5 --sharpness 3 --step 4    # step 5, one training run: about 15 minutes
     python -m scripts.summarize_training --stage 1 --partial      # step 6, for the runs of stage 1 so far
 
-The whole of step 5 is 558 + 180 runs, about 250 hours on 2 cores. From the repo root, several runs at a time:
+The whole of step 5 is 558 + 180 runs, up to about 185 hours on 2 cores (unstable runs stop early). From the repo root, several runs at a time:
 
     bash run_local.sh plugin_vs_learned           # steps 5 and 6; see the top of the file for options
 

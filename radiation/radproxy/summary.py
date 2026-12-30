@@ -9,9 +9,9 @@ from collections import defaultdict
 
 import numpy as np
 
-from .training import run_path
+from .training import DEFAULTS, run_path
 
-SETTINGS = ("centers", "sharpness", "gamma", "step", "start", "center", "steps", "batch", "run")
+SETTINGS = ("centers", "sharpness", *DEFAULTS)   # every setting of a run, the training seed (run) included
 
 
 def load_runs(configs, partial=False):
@@ -69,7 +69,7 @@ def late_change(run):
     """Percent by which the mean validation loss fell over the last fifth of the steps (negative: it rose).
     Near zero means that more steps would change little."""
     means, steps = run["val"].mean(1), run["checkpoints"]
-    before = means[np.searchsorted(steps, 0.8 * steps[-1])]
+    before = np.interp(0.8 * steps[-1], steps, means)   # interpolated if 80% of the steps is not a checkpoint
     return 100 * (before - means[-1]) / means[-1]
 
 

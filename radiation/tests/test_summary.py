@@ -3,8 +3,8 @@ from itertools import product
 
 import numpy as np
 
-from radproxy.summary import (SETTINGS, at_edge, best_on_validation, method_of, other_seeds, paired_difference,
-                              loss_statistics, tuning_groups)
+from radproxy.summary import (SETTINGS, at_edge, best_on_validation, late_change, loss_statistics, method_of,
+                              other_seeds, paired_difference, tuning_groups)
 from scripts.experiment_plugin_vs_learned import SEEDS, TUNED, stage_2
 
 
@@ -92,3 +92,6 @@ def test_edges_and_statistics():
     assert stats["median_subopt"] == 1.0 and stats["worst_subopt"] == 5.0 and np.isclose(stats["test_loss"], 22.0)
     mean, se = paired_difference(np.array([1.0, 2.0, 3.0]), np.array([1.0, 1.0, 1.0]))
     assert np.isclose(mean, 1.0) and np.isclose(se, 1 / 3 ** 0.5)
+    # Validation loss 20, 12, 10 at steps 0, 50, 100: at step 80 it is 10.8 by interpolation, 8% above the end.
+    run = {"val": np.array([[20.0], [12.0], [10.0]]), "checkpoints": np.array([0, 50, 100])}
+    assert np.isclose(late_change(run), 8.0)

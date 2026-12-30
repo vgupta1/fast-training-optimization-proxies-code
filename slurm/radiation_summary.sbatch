@@ -1,6 +1,6 @@
 #!/bin/bash
 # Step 6: the table that compares the methods on the test draws. It is in the log and in
-# radiation/results/plugin_vs_learned.csv.
+# radiation/results/plugin_vs_learned_stage2.csv.
 # From the repo root, once every job of radiation_plugin_vs_learned_seeds.sbatch has finished:
 #     sbatch slurm/radiation_summary.sbatch
 #SBATCH --account=guptavis_416

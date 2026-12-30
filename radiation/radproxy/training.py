@@ -85,6 +85,12 @@ def penalty(proxy, gamma, center):
     return gamma / 2 * (proxy.B - center).square().sum()
 
 
+def unstable(objective, factor):
+    """Whether a run should stop, given its validation objective (loss plus penalty) at the checkpoints so
+    far: the latest value exceeds factor times the lowest, or is not a number."""
+    return not objective[-1] <= factor * min(objective)
+
+
 def sgd(obj, proxy, gamma, step_size, steps, batch, run, center, checkpoints=(), at_checkpoint=None):
     """Projected SGD on proxy.B, in place, with a constant step size.
 
