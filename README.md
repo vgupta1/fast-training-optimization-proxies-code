@@ -80,13 +80,15 @@ Writes `results/training/`, one file per run (not in the repo).
 
 The step size is a multiple (0.5, 1, 2, 4, 8) of 1 / (C L + gamma), the step of our theorems: L bounds
 the curvature of h, and C, the largest eigenvalue of E[phi phi^T], accounts for the mixing weights. The
-bound is loose, so multiples above 1 are stable; in short tests on 12/29/2026 (two architectures, from
-zero) 6 was stable and 8 was not. A run whose validation objective rises above 4 times its lowest value
-so far is stopped and marked as diverged; this only saves time, since such a run would not be selected.
+bound is a worst case, so we tune the multiple and allow values above 1. A run whose validation objective
+rises above 4 times its lowest value so far is stopped and marked as diverged; this only saves time, since
+such a run would not be selected.
 
 **Step 6.** Chooses sharpness and step size on the validation draws of stage 1, then compares the methods
 on the test draws: for learned prototypes, the average and the standard deviation over the 10 seeds of
-stage 2, and the difference from plug-in paired draw by draw. Also reports the rows with gamma chosen on
+stage 2, and the difference from plug-in paired draw by draw. Every statistic of a learned row, the median
+and the worst suboptimality included, is computed for each seed and then averaged over the seeds. Seeds
+that diverged are included, so they show up as a large standard deviation, and their number is reported. Also reports the rows with gamma chosen on
 the validation draws, whether a chosen value is at the end of its grid, and whether the validation loss
 was still falling at the end of training. Stops if a run is missing.
 Prints a table and writes `results/plugin_vs_learned_stage2.csv`.

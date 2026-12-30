@@ -11,11 +11,14 @@ Reads exactly the runs of scripts.experiment_plugin_vs_learned and stops if one 
 
   edge          tuned settings whose chosen value is at the end of its grid: extend the grid there
   late %        percent by which the validation loss still fell over the last fifth of the tuning run
-  seeds, unst.  training seeds behind the row, and how many of them diverged
+  seeds, unst.  training seeds behind the row, and how many of them diverged. Diverged seeds are included
+                in every statistic of the row, so they show up as a large sd
   test loss     mean over the test draws, averaged over seeds; sd: its standard deviation across seeds
   rel subopt %  mean suboptimality / mean optimal value
   share %       share of the value of knowing lambda that the proxy captures
   median, worst suboptimality (loss - optimal value) over the test draws
+  Each statistic from "test loss" to "worst" is computed for every seed and then averaged over the seeds.
+  So with 10 seeds "worst" is the average of each seed's worst draw, not the worst draw of any seed.
   vs plug-in    loss minus the loss of the plug-in proxy with the same centers, paired draw by draw
                 (negative: learned is better), and its standard error across draws
 """

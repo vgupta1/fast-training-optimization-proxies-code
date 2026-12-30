@@ -5,9 +5,8 @@ Each step draws a fresh batch of lambdas, takes a gradient step, and sets the ne
 
 The step size is  multiplier / (C L + gamma).  L bounds the curvature of h(., lambda) (curvature_bound) and
 C is the largest eigenvalue of E[phi phi^T] (mixing_constant), so C L bounds the curvature of
-B -> E h(B phi(lambda), lambda). Multiplier 1 is the step of our theorems. We tune the multiplier, because
-the bound is loose: on 12/29/2026 the largest curvature at the plug-in prototypes was 0.11 to 0.20 of C L
-in eight architectures, and short runs from zero were stable at multiplier 6 and unstable at 8 in two.
+B -> E h(B phi(lambda), lambda). Multiplier 1 is the step of our theorems. The bound is a worst case, so
+we tune the multiplier and allow values above 1.
 """
 import numpy as np
 import scipy.sparse as sp

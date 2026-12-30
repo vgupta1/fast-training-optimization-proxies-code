@@ -25,9 +25,7 @@ from radproxy.training import (CURVATURE_FILE, DEFAULTS, losses, make_proxy, mix
                                unstable)
 
 NUM_CHECKPOINTS = 100
-# A run stops when its validation objective exceeds STOP_FACTOR times its lowest value so far. In short runs
-# from zero on 12/29/2026 (two architectures), it never exceeded 1.3 times at a stable step size (multiplier
-# 6) and reached 3.3 to 28 times within 300 steps at unstable ones (multipliers 8 and 11). Stopping only
+# A run stops when its validation objective exceeds STOP_FACTOR times its lowest value so far. Stopping only
 # saves time: an unstable run that is not stopped loses the selection on the validation draws anyway.
 STOP_FACTOR = 4
 
