@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from radproxy.objective import RadiationObjective, draw_lambdas
-from radproxy.proxy import (GradientEmbedding, PrototypeProxy, ScaledLambda, kmeans_centers,
+from radproxy.proxy import (GradientEmbedding, PrototypeProxy, ScaledLambda, kmeans_centers, load_embedding,
                             principal_directions, stacked_gradients)
 
 
@@ -21,10 +21,11 @@ def test_gradient_embedding():
 
 def test_plugin_lambdas():
     """Each plug-in lambda, once embedded, is nearer to its own center than to any other."""
-    gradient = GradientEmbedding(RadiationObjective(), torch.from_numpy(np.load("results/gradient_directions.npy")))
+    obj = RadiationObjective()
+    embeddings = {name: load_embedding(obj, name) for name in ("gradient", "lambda")}
     for path in glob("results/centers/*.npz"):
         saved = np.load(path)
-        embed = ScaledLambda() if "lambda" in path else gradient
+        embed = embeddings[str(saved["embedding"])]
         distance = torch.cdist(embed(torch.from_numpy(saved["lambdas"])), torch.from_numpy(saved["centers"]))
         assert (distance.argmin(1) == torch.arange(len(distance))).all(), path
 
