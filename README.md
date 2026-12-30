@@ -32,6 +32,7 @@ Run the Python commands from `radiation/`. The files:
 | `scripts/train.py` | One training run; records validation and test losses along the way. Used by step 5 |
 | `scripts/experiment_plugin_vs_learned.py` | Step 5: experiment 1 |
 | `scripts/summarize_training.py` | Step 6 |
+| `scripts/check_longer_training.py` | Not a step of the pipeline: a check from 12/30/2026 of longer training and of starting at the best static plan, at q = 20 (12 runs; `slurm/radiation_check_longer_training.sbatch`) |
 | `scripts/download_data.py`, `scripts/extract_data.py` | Rebuild `data/` from the raw PortPy files (not needed otherwise) |
 | `tests/` | `python -m pytest` (under a minute) |
 
