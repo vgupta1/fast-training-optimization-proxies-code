@@ -4,8 +4,8 @@
 # From the repo root, in the Python environment of requirements.txt (Intel Mac: requirements-mac.txt):
 #
 #     bash run_local.sh exact          # steps 3 and 4: the 375 exact solves, then the check (about 10 hours / JOBS)
-#     bash run_local.sh plugin_vs_learned   # steps 5 and 6: experiment 1 (558 tuning runs, then 180 runs with new
-#                                           #   training seeds), then the table (up to about 185 hours / JOBS)
+#     bash run_local.sh plugin_vs_learned   # steps 5 and 6: experiment 1 (306 tuning runs, then 120 runs with new
+#                                           #   training seeds), then the table (about 105 hours / JOBS)
 #     JOBS=3 bash run_local.sh exact   # three tasks at a time (default: half the cores); each uses two cores
 #
 # Finished solves and runs are kept, so after an interruption run the same command again. This is safe

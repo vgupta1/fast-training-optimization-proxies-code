@@ -73,15 +73,23 @@ and how far the best static plan is from optimal.
 Writes `results/exact_solves.npz` (in the repo), only with `--write`.
 
 **Step 5.** Experiment 1: plug-in against learned prototypes with the same centers and softmax weights
-(k-means in the gradient embedding, q = 5, 10, 20). Stage 1, tuning: 18 plug-in runs and 540 training
-runs over a grid of sharpness, penalty gamma and step size, one training seed each. Stage 2, reporting:
+(k-means in the gradient embedding, q = 5, 10, 20). The learned prototypes start at the best static plan,
+and the penalty pulls them toward it. Stage 1, tuning: 18 plug-in runs and 288 training runs over a grid
+of sharpness, penalty gamma (0, 0.01, 0.1, 1) and step size, one training seed each. Stage 2, reporting:
 for each q and gamma, the sharpness and step size with the lowest loss on the validation draws, rerun with
-10 new training seeds (180 runs). Stage 2 needs every run of stage 1.
+10 new training seeds (120 runs). Stage 2 needs every run of stage 1.
 Writes `results/training/`, one file per run (not in the repo).
 
-The step size is a multiple (0.5, 1, 2, 4, 8) of 1 / (C L + gamma), the step of our theorems: L bounds
+The first version of this experiment (12/30/2026, commit `2640a96`, 558 runs) started the prototypes at
+zero with the penalty toward zero. Its runs had not converged after 5,000 steps, and at q = 20 they were
+worse than plug-in; `scripts/check_longer_training.py` shows that a start at the static plan fixes this.
+Its files (`..._zero_..._zero_T5000_...`) can stay in `results/training/`: the summary reads only the runs
+of the current experiment.
+
+The step size is a multiple (0.5, 1, 2, 4) of 1 / (C L + gamma), the step of our theorems: L bounds
 the curvature of h, and C, the largest eigenvalue of E[phi phi^T], accounts for the mixing weights. The
-bound is a worst case, so we tune the multiple and allow values above 1. A run whose validation objective
+bound is a worst case, so we tune the multiple and allow values above 1; 8 was unstable in nearly every
+run of the first version. A run whose validation objective
 rises above 4 times its lowest value so far is stopped and marked as diverged; this only saves time, since
 such a run would not be selected.
 
@@ -109,7 +117,7 @@ From `radiation/`:
     python -m scripts.train gradient_q5 --sharpness 3 --step 4    # step 5, one training run: about 15 minutes
     python -m scripts.summarize_training --stage 1 --partial      # step 6, for the runs of stage 1 so far
 
-The whole of step 5 is 558 + 180 runs, up to about 185 hours on 2 cores (unstable runs stop early). From the repo root, several runs at a time:
+The whole of step 5 is 306 + 120 runs, about 105 hours on 2 cores. From the repo root, several runs at a time:
 
     bash run_local.sh plugin_vs_learned           # steps 5 and 6; see the top of the file for options
 
@@ -129,8 +137,8 @@ line. Each `sbatch` command prints a job number; wait until `squeue -u $USER` no
 before submitting the next step. Output is in `logs/`.
 
     bash slurm/setup_env.sh                           # once: Python environment with the versions in requirements.txt; runs the tests
-    sbatch slurm/radiation_plugin_vs_learned.sbatch         # step 5, stage 1: 558 jobs, one run each
-    sbatch slurm/radiation_plugin_vs_learned_seeds.sbatch   # step 5, stage 2: 180 jobs, after every job of stage 1 has finished
+    sbatch slurm/radiation_plugin_vs_learned.sbatch         # step 5, stage 1: 306 jobs, one run each
+    sbatch slurm/radiation_plugin_vs_learned_seeds.sbatch   # step 5, stage 2: 120 jobs, after every job of stage 1 has finished
     sbatch slurm/radiation_summary.sbatch                   # step 6, after every job of stage 2 has finished
 
 Steps 3 and 4, if needed (steps 1 and 2 take minutes: run them as on one computer, in an interactive job):
@@ -144,7 +152,7 @@ and per 4 GB, per minute). On 12/30/2026 its `normal` service class, the one our
 each user 100 running jobs, 5,000 submitted jobs and 2,000 cores (`sacctmgr show qos`, columns MaxJobsPU,
 MaxSubmitPU, MaxTRESPU; `sacctmgr show assoc user=$USER format=account,partition,qos`); its Running Jobs
 page still said 500 running jobs. Arrays can have up to 5,001 jobs (`scontrol show config | grep
-MaxArraySize`); our largest has 558.
+MaxArraySize`); our largest has 306.
 
 We chose 1 thread after timing one exact solve with threads set by hand: with several threads the time
 was erratic. Seconds for the same solve on 12/28/2026 (AMD EPYC 7513). With 1 core and 1 thread, the
@@ -167,8 +175,8 @@ How long to wait, once the jobs have started (time in the queue comes on top):
 | `radiation_time_one` | 1 | about 5 minutes | measured 12/28/2026 |
 | `radiation_exact` | 20 | about 20 minutes | estimate from 58 seconds for one solve with 1 core and 1 thread. Measured at the slow settings (12/26 and 12/28/2026): 35 to 45 minutes |
 | `radiation_exact_check` | 1 | about 2 minutes | estimate |
-| `radiation_plugin_vs_learned` | 558, 100 at a time | 20 to 40 minutes | the first ten full runs on 12/30/2026, all q = 5; some jobs ran longer. Time limit 12 hours |
-| `radiation_plugin_vs_learned_seeds` | 180, 100 at a time | 20 to 40 minutes | not yet run; same estimate |
+| `radiation_plugin_vs_learned` | 306, 100 at a time | 20 to 40 minutes | runs of the first version on 12/30/2026 (from zero). Time limit 12 hours |
+| `radiation_plugin_vs_learned_seeds` | 120, 100 at a time | 20 to 40 minutes | not yet run; same estimate |
 | `radiation_summary` | 1 | about 2 minutes | estimate |
 
 If a job fails or stops at its time limit, add `--skip-existing` to the last line of its batch file and

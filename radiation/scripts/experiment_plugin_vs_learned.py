@@ -1,16 +1,22 @@
 """Experiment 1: plug-in against learned prototypes, with the same centers and softmax weights
-(k-means in the gradient embedding). Two stages:
+(k-means in the gradient embedding). The learned prototypes start at the best static plan, and the penalty
+pulls them toward it. Two stages:
 
-  Stage 1, tuning: 18 plug-in runs (no training) and 540 training runs over a grid of sharpness, penalty
+  Stage 1, tuning: 18 plug-in runs (no training) and 288 training runs over a grid of sharpness, penalty
   gamma and step size, each with one training seed (run 0).
   Stage 2, reporting: for each q and gamma, the sharpness and step size that stage 1 selects on the
-  validation draws, rerun with 10 new training seeds: 180 runs. Needs every run of stage 1.
+  validation draws, rerun with 10 new training seeds: 120 runs. Needs every run of stage 1.
+
+The first version of this experiment (12/30/2026, commit 2640a96) started the prototypes at zero, with the
+penalty toward zero, gamma up to 10 and step multipliers up to 8. Training from zero had not converged
+after 5,000 steps, or after 20,000 (scripts.check_longer_training); no gamma above 0.01 helped; and the
+multiplier 8 was unstable in nearly every run.
 
   python -m scripts.experiment_plugin_vs_learned --list                      # print the runs of stage 1
-  python -m scripts.experiment_plugin_vs_learned --task 3 --num-tasks 558    # run 3 of stage 1 only
+  python -m scripts.experiment_plugin_vs_learned --task 3 --num-tasks 306    # run 3 of stage 1 only
   python -m scripts.experiment_plugin_vs_learned --task 3 --num-tasks 60     # runs 3, 63, 123, ...
   python -m scripts.experiment_plugin_vs_learned --plugin-only               # just the 18 plug-in runs (a few minutes)
-  python -m scripts.experiment_plugin_vs_learned --stage 2 --task 3 --num-tasks 180
+  python -m scripts.experiment_plugin_vs_learned --stage 2 --task 3 --num-tasks 120
 
 scripts.summarize_training makes the table.
 """
@@ -25,13 +31,14 @@ from scripts.train import train
 
 CENTERS = ["gradient_q5", "gradient_q10", "gradient_q20"]
 SHARPNESS = [0.1, 0.3, 1, 3, 10, 30]
-GAMMAS = [0, 1e-3, 1e-2, 1e-1, 1, 10]
-STEPS = [0.5, 1, 2, 4, 8]   # multiples of the theory's step 1 / (C L + gamma)
+GAMMAS = [0, 1e-2, 1e-1, 1]
+STEPS = [0.5, 1, 2, 4]      # multiples of the theory's step 1 / (C L + gamma)
 SEEDS = range(1, 11)        # training seeds of stage 2; seed 0 is the tuning run
 TUNED = ("sharpness", "step")
 
 PLUGIN = [dict(centers=c, sharpness=s, start="plugin", steps=0) for c, s in product(CENTERS, SHARPNESS)]
-LEARNED = [dict(centers=c, sharpness=s, gamma=g, step=e) for c, s, g, e in product(CENTERS, SHARPNESS, GAMMAS, STEPS)]
+LEARNED = [dict(centers=c, sharpness=s, gamma=g, step=e, start="static", center="static")
+           for c, s, g, e in product(CENTERS, SHARPNESS, GAMMAS, STEPS)]
 STAGE_1 = PLUGIN + LEARNED
 
 
