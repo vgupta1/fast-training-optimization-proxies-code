@@ -4,7 +4,7 @@ from itertools import product
 import numpy as np
 
 from radproxy.summary import (SETTINGS, at_edge, best_on_validation, late_change, loss_statistics, method_of,
-                              other_seeds, paired_difference, tuning_groups)
+                              other_seeds, paired_difference, tail_statistics, tuning_groups)
 from scripts.experiment_plugin_vs_learned import SEEDS, TUNED, stage_2
 
 
@@ -90,6 +90,9 @@ def test_edges_and_statistics():
     stats = loss_statistics(test, h_star, h_static)
     assert np.isclose(stats["rel_subopt"], 100 * 2 / 20) and np.isclose(stats["share"], 100 * 4 / 6)
     assert stats["median_subopt"] == 1.0 and stats["worst_subopt"] == 5.0 and np.isclose(stats["test_loss"], 22.0)
+    # 100 draws with suboptimality 1, 2, ..., 100: the worst 5% are 96 to 100.
+    tail = tail_statistics(np.random.default_rng(0).permutation(np.arange(1.0, 101.0)))
+    assert np.isclose(tail["worst_5_mean"], 98.0) and tail["worst_subopt"] == 100.0 and np.isclose(tail["p95"], 95.05)
     mean, se = paired_difference(np.array([1.0, 2.0, 3.0]), np.array([1.0, 1.0, 1.0]))
     assert np.isclose(mean, 1.0) and np.isclose(se, 1 / 3 ** 0.5)
     # Validation loss 20, 12, 10 at steps 0, 50, 100: at step 80 it is 10.8 by interpolation, 8% above the end.

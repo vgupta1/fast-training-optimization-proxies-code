@@ -31,15 +31,17 @@ def load_runs(configs, partial=False):
     return runs
 
 
+def static_plan_losses(obj, lam):
+    """The losses of the best static plan at each row of lam."""
+    static = torch.from_numpy(np.load("results/best_static_plan.npy"))[:, None]
+    with torch.no_grad():
+        return torch.cat([obj.loss(static.expand(-1, len(l)), l) for l in torch.from_numpy(lam).split(50)]).numpy()
+
+
 def references_at_test_draws(obj):
     """At the test draws: the optimal values (from the saved exact solves) and the losses of the best
     static plan."""
-    h_star = load_exact("test")["h"][:TEST_SIZE]
-    static = torch.from_numpy(np.load("results/best_static_plan.npy"))[:, None]
-    lam = torch.from_numpy(draw_lambdas(TEST_SIZE, TEST_SEED))
-    with torch.no_grad():
-        h_static = torch.cat([obj.loss(static.expand(-1, len(l)), l) for l in lam.split(50)]).numpy()
-    return h_star, h_static
+    return load_exact("test")["h"][:TEST_SIZE], static_plan_losses(obj, draw_lambdas(TEST_SIZE, TEST_SEED))
 
 
 def method_of(run, tuned):
@@ -98,6 +100,15 @@ def loss_statistics(test, h_star, h_static):
     return dict(test_loss=test.mean(), rel_subopt=100 * subopt.mean() / h_star.mean(),
                 share=100 * (h_static - test).mean() / (h_static - h_star).mean(),
                 median_subopt=np.median(subopt), worst_subopt=subopt.max())
+
+
+def tail_statistics(subopt):
+    """Summaries of the upper tail of one proxy's suboptimality over a set of draws: the 90th, 95th and
+    99th percentiles, the mean of the worst 5% of the draws, and the worst draw."""
+    ordered = np.sort(subopt)
+    worst_5 = ordered[-max(1, round(0.05 * len(ordered))):]
+    return dict(p90=np.percentile(subopt, 90), p95=np.percentile(subopt, 95), p99=np.percentile(subopt, 99),
+                worst_5_mean=worst_5.mean(), worst_subopt=ordered[-1])
 
 
 def paired_difference(test_a, test_b):

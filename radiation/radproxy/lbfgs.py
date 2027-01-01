@@ -12,6 +12,10 @@ one row each:
   h, gap   the optimal value and the certified optimality gap
   seconds  how long the solve took
   machine, cpu, cores, threads    where it ran (solves since 12/28/2026)
+
+The large test set (the test draws and 1,800 more) is only for evaluating proxies, so we keep its optimal
+values but not its plans: results/large_test_values.npz (written by scripts.pack_large_test_set), with lam, h,
+gap and seconds as above, one row per draw.
 """
 import numpy as np
 import torch
@@ -20,6 +24,7 @@ from scipy.optimize import minimize
 from .objective import THRESHOLDS, WEIGHT, SparseProduct
 
 EXACT_FILE = "results/exact_solves.npz"
+LARGE_TEST_FILE = "results/large_test_values.npz"
 
 
 def load_exact(set_name):

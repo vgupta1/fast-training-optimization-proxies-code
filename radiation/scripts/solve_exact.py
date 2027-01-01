@@ -7,6 +7,8 @@ Writes results/exact/<set>/<number>.npz, one file per solve. scripts.pack_exact 
   python -m scripts.solve_exact gradient_q5                    # one set: the plug-in prototypes for
                                                                #   results/centers/gradient_q5.npz
   python -m scripts.solve_exact test --time-one                # time test draw 0; saves nothing
+  python -m scripts.solve_exact large_test --task 3 --num-tasks 100   # not part of "all": the 1,800 draws
+                                                               #   that the large test set adds to the test draws
 """
 import argparse
 import os
@@ -17,7 +19,7 @@ import numpy as np
 import torch
 
 from radproxy.lbfgs import optimal_plan
-from radproxy.objective import TEST_SEED, TEST_SIZE, RadiationObjective, draw_lambdas
+from radproxy.objective import LARGE_TEST_SIZE, TEST_SEED, TEST_SIZE, RadiationObjective, draw_lambdas
 from radproxy.provenance import provenance
 
 
@@ -27,13 +29,18 @@ def set_names():
 
 
 def set_lambdas(name):
-    """The lambdas of one set, one per row."""
-    return draw_lambdas(TEST_SIZE, TEST_SEED) if name == "test" else np.load(f"results/centers/{name}.npz")["lambdas"]
+    """The lambdas of one set, one per row. "large_test" holds the draws of the large test set after the
+    test draws; it is solved only for the tails (scripts.evaluate_tails), so "all" leaves it out."""
+    if name == "test":
+        return draw_lambdas(TEST_SIZE, TEST_SEED)
+    if name == "large_test":
+        return draw_lambdas(LARGE_TEST_SIZE, TEST_SEED)[TEST_SIZE:]
+    return np.load(f"results/centers/{name}.npz")["lambdas"]
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("set", help="all, test, or the name of a file in results/centers")
+    ap.add_argument("set", help="all, test, large_test, or the name of a file in results/centers")
     ap.add_argument("--data", default="data")
     ap.add_argument("--task", type=int, default=0)
     ap.add_argument("--num-tasks", type=int, default=1)
