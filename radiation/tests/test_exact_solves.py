@@ -2,7 +2,7 @@
 import numpy as np
 import torch
 
-from radproxy.objective import RadiationObjective
+from radproxy.objective import LARGE_TEST_SIZE, TEST_SIZE, RadiationObjective
 from radproxy.lbfgs import load_exact
 from scripts.solve_exact import set_lambdas, set_names
 
@@ -17,3 +17,9 @@ def test_saved_exact_solves():
         assert np.array_equal(saved["lam"], set_lambdas(name)), name
         x, lam = torch.from_numpy(saved["x"][:2]).T, torch.from_numpy(saved["lam"][:2])
         assert (x >= 0).all() and np.allclose(obj.loss(x, lam).numpy(), saved["h"][:2], rtol=1e-9), name
+
+
+def test_large_test_set():
+    """The large test set is the test draws followed by the draws of the set "large_test"."""
+    assert len(set_lambdas("large_test")) == LARGE_TEST_SIZE - TEST_SIZE
+    assert not (set_lambdas("large_test")[:, None, :] == set_lambdas("test")[None]).all(2).any()

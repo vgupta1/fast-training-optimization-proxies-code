@@ -32,14 +32,15 @@ Run the Python commands from `radiation/`. The files:
 | `scripts/train.py` | One training run; records validation and test losses along the way. Used by step 5 |
 | `scripts/experiment_plugin_vs_learned.py` | Step 5: experiment 1 |
 | `scripts/summarize_training.py` | Step 6 |
+| `scripts/pack_large_test.py`, `scripts/evaluate_tails.py` | Step 7 |
 | `scripts/check_longer_training.py` | Not a step of the pipeline: a check from 12/30/2026 of longer training and of starting at the best static plan, at q = 20 (12 runs; `slurm/radiation_check_longer_training.sbatch`) |
 | `scripts/download_data.py`, `scripts/extract_data.py` | Rebuild `data/` from the raw PortPy files (not needed otherwise) |
 | `tests/` | `python -m pytest` (under a minute) |
 
 ## Reproducing the radiation experiment
 
-The experiment has six steps. The outputs of steps 1 to 4 are in the repo, so to reproduce the results,
-you need only start at step 5. Steps 1 to 4 are optional, and only needed after a change to the data, to
+The experiment has seven steps. The outputs of steps 1 to 4 are in the repo, so to reproduce the results,
+you need only start at step 5; step 7 also needs 1,800 more exact solves. Steps 1 to 4 are optional, and only needed after a change to the data, to
 h, or to the distribution of lambda. The last column says which later steps use each step's output.
 
 | Step | Required? | Script | What it computes | Needed by step(s) |
@@ -50,6 +51,7 @@ h, or to the distribution of lambda. The last column says which later steps use 
 | 4 | optional | `pack_exact`, `summarize_draws` | A check of those solves against the saved ones | 5, 6 |
 | 5 | **required** | `experiment_plugin_vs_learned` | Experiment 1: plug-in against learned prototypes, in two stages (tuning, then new training seeds) | 6 |
 | 6 | **required** | `summarize_training` | The table of results | |
+| 7 | **required** | `solve_exact large_test`, `pack_large_test`, `evaluate_tails` | The tails: the proxies of experiment 1 on 2,000 test draws | |
 
 **Step 1.** The optimal plans at the strictest, middle and loosest lambda. The gradient embedding
 describes a lambda by the gradients of h at these three plans.
@@ -102,6 +104,16 @@ the validation draws, whether a chosen value is at the end of its grid, and whet
 was still falling at the end of training. Stops if a run is missing.
 Prints a table and writes `results/plugin_vs_learned_stage2.csv`.
 
+**Step 7.** The tails of the suboptimality. With 200 test draws, the worst 5% is 10 draws, so this step
+evaluates the final prototypes of experiment 1 on a large test set: the 200 test draws and 1,800 more from
+the same seed. It needs the optimal value at each new draw (`solve_exact large_test`, 1,800 solves, about
+a minute each; `pack_large_test` gathers them) but no training. Plug-in and learned prototypes choose
+different sharpness values on the validation draws, so each is also evaluated at the other's sharpness,
+which separates the effect of blending the prototypes from the effect of learning them. Reports the 90th,
+95th and 99th percentiles of the suboptimality, the mean of the worst 5% of the draws, and the worst draw.
+Writes `results/exact/large_test/` (not in the repo), `results/large_test_values.npz`, `results/tails.csv`
+and `results/tails.npz`, the loss of every proxy at every draw.
+
 Every saved solve and training run records the git commit, the computer, the number of threads and the
 library versions.
 
@@ -116,6 +128,10 @@ From `radiation/`:
     python -m scripts.experiment_plugin_vs_learned --plugin-only   # step 5, only the 18 plug-in runs: a few minutes
     python -m scripts.train gradient_q5 --sharpness 3 --step 4    # step 5, one training run: about 15 minutes
     python -m scripts.summarize_training --stage 1 --partial      # step 6, for the runs of stage 1 so far
+    python -m scripts.solve_exact large_test --task 0 --num-tasks 4 --skip-existing   # step 7: 1,800 solves, about 30 hours
+                                                                  #   on one core; here task 0 of 4, to run side by side
+    python -m scripts.pack_large_test                             # step 7, once every solve is there
+    python -m scripts.evaluate_tails                              # step 7: about 10 minutes
 
 The whole of step 5 is 306 + 120 runs, about 105 hours on 2 cores. From the repo root, several runs at a time:
 
@@ -140,6 +156,8 @@ before submitting the next step. Output is in `logs/`.
     sbatch slurm/radiation_plugin_vs_learned.sbatch         # step 5, stage 1: 306 jobs, one run each
     sbatch slurm/radiation_plugin_vs_learned_seeds.sbatch   # step 5, stage 2: 120 jobs, after every job of stage 1 has finished
     sbatch slurm/radiation_summary.sbatch                   # step 6, after every job of stage 2 has finished
+    sbatch slurm/radiation_exact_large_test.sbatch          # step 7: 100 jobs of 18 exact solves each
+    sbatch slurm/radiation_tails.sbatch                     # step 7, after every job of the line above has finished
 
 Steps 3 and 4, if needed (steps 1 and 2 take minutes: run them as on one computer, in an interactive job):
 
@@ -178,6 +196,8 @@ How long to wait, once the jobs have started (time in the queue comes on top):
 | `radiation_plugin_vs_learned` | 306, 100 at a time | 20 to 40 minutes | runs of the first version on 12/30/2026 (from zero). Time limit 12 hours |
 | `radiation_plugin_vs_learned_seeds` | 120, 100 at a time | 20 to 40 minutes | not yet run; same estimate |
 | `radiation_summary` | 1 | about 2 minutes | estimate |
+| `radiation_exact_large_test` | 100 | about 20 minutes | estimate from 58 seconds for one solve |
+| `radiation_tails` | 1 | about 15 minutes | estimate |
 
 If a job fails or stops at its time limit, add `--skip-existing` to the last line of its batch file and
 submit it again; finished solves and runs are kept. This is safe only if the code and the distribution of lambda

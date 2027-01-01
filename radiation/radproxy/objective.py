@@ -58,6 +58,8 @@ TEST_SEED = 20261218
 VALIDATION_SEED = 20261223
 TRAINING_SEED = 20261224   # plus the number of the training run
 TEST_SIZE = 200            # the test draws have exact solves (results/exact_solves.npz)
+LARGE_TEST_SIZE = 2000     # the test draws and 1,800 more from the same seed, for the tails of the
+                           # suboptimality (optimal values in results/large_test_values.npz)
 VALIDATION_SIZE = 200
 
 
