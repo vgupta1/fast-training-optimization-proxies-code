@@ -19,5 +19,5 @@ source slurm/modules.sh
 source $HOME/envs/optproxies/bin/activate
 export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 cd radiation
-python -u -m scripts.pack_large_test
+python -u -m scripts.pack_large_test_set
 python -u -m scripts.evaluate_tails

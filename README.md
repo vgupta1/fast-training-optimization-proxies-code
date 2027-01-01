@@ -32,7 +32,7 @@ Run the Python commands from `radiation/`. The files:
 | `scripts/train.py` | One training run; records validation and test losses along the way. Used by step 5 |
 | `scripts/experiment_plugin_vs_learned.py` | Step 5: experiment 1 |
 | `scripts/summarize_training.py` | Step 6 |
-| `scripts/pack_large_test.py`, `scripts/evaluate_tails.py` | Step 7 |
+| `scripts/pack_large_test_set.py`, `scripts/evaluate_tails.py` | Step 7 |
 | `scripts/check_longer_training.py` | Not a step of the pipeline: a check from 12/30/2026 of longer training and of starting at the best static plan, at q = 20 (12 runs; `slurm/radiation_check_longer_training.sbatch`) |
 | `scripts/download_data.py`, `scripts/extract_data.py` | Rebuild `data/` from the raw PortPy files (not needed otherwise) |
 | `tests/` | `python -m pytest` (under a minute) |
@@ -51,7 +51,7 @@ h, or to the distribution of lambda. The last column says which later steps use 
 | 4 | optional | `pack_exact`, `summarize_draws` | A check of those solves against the saved ones | 5, 6 |
 | 5 | **required** | `experiment_plugin_vs_learned` | Experiment 1: plug-in against learned prototypes, in two stages (tuning, then new training seeds) | 6 |
 | 6 | **required** | `summarize_training` | The table of results | |
-| 7 | **required** | `solve_exact large_test`, `pack_large_test`, `evaluate_tails` | The tails: the proxies of experiment 1 on 2,000 test draws | |
+| 7 | **required** | `solve_exact large_test`, `pack_large_test_set`, `evaluate_tails` | The tails: the proxies of experiment 1 on 2,000 test draws | |
 
 **Step 1.** The optimal plans at the strictest, middle and loosest lambda. The gradient embedding
 describes a lambda by the gradients of h at these three plans.
@@ -107,7 +107,7 @@ Prints a table and writes `results/plugin_vs_learned_stage2.csv`.
 **Step 7.** The tails of the suboptimality. With 200 test draws, the worst 5% is 10 draws, so this step
 evaluates the final prototypes of experiment 1 on a large test set: the 200 test draws and 1,800 more from
 the same seed. It needs the optimal value at each new draw (`solve_exact large_test`, 1,800 solves, about
-a minute each; `pack_large_test` gathers them) but no training. Plug-in and learned prototypes choose
+a minute each; `pack_large_test_set` gathers them) but no training. Plug-in and learned prototypes choose
 different sharpness values on the validation draws, so each is also evaluated at the other's sharpness,
 which separates the effect of blending the prototypes from the effect of learning them. Reports the 90th,
 95th and 99th percentiles of the suboptimality, the mean of the worst 5% of the draws, and the worst draw.
@@ -130,7 +130,7 @@ From `radiation/`:
     python -m scripts.summarize_training --stage 1 --partial      # step 6, for the runs of stage 1 so far
     python -m scripts.solve_exact large_test --task 0 --num-tasks 4 --skip-existing   # step 7: 1,800 solves, about 30 hours
                                                                   #   on one core; here task 0 of 4, to run side by side
-    python -m scripts.pack_large_test                             # step 7, once every solve is there
+    python -m scripts.pack_large_test_set                             # step 7, once every solve is there
     python -m scripts.evaluate_tails                              # step 7: about 10 minutes
 
 The whole of step 5 is 306 + 120 runs, about 105 hours on 2 cores. From the repo root, several runs at a time:

@@ -2,7 +2,7 @@
 (from results/exact_solves.npz) and the 1,800 further draws (results/exact/large_test, one file per solve,
 from `python -m scripts.solve_exact large_test`). Keeps the optimal values, not the plans.
 
-  python -m scripts.pack_large_test
+  python -m scripts.pack_large_test_set
 
 Stops with an error if a solve is missing or was computed at the wrong lambda.
 """

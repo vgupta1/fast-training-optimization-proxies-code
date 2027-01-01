@@ -14,7 +14,7 @@ one row each:
   machine, cpu, cores, threads    where it ran (solves since 12/28/2026)
 
 The large test set (the test draws and 1,800 more) is only for evaluating proxies, so we keep its optimal
-values but not its plans: results/large_test_values.npz (written by scripts.pack_large_test), with lam, h,
+values but not its plans: results/large_test_values.npz (written by scripts.pack_large_test_set), with lam, h,
 gap and seconds as above, one row per draw.
 """
 import numpy as np
