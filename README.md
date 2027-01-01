@@ -107,10 +107,9 @@ Prints a table and writes `results/plugin_vs_learned_stage2.csv`.
 **Step 7.** The tails of the suboptimality. With 200 test draws, the worst 5% is 10 draws, so this step
 evaluates the final prototypes of experiment 1 on a large test set: the 200 test draws and 1,800 more from
 the same seed. It needs the optimal value at each new draw (`solve_exact large_test`, 1,800 solves, about
-a minute each; `pack_large_test_set` gathers them) but no training. Plug-in and learned prototypes choose
-different sharpness values on the validation draws, so each is also evaluated at the other's sharpness,
-which separates the effect of blending the prototypes from the effect of learning them. Reports the 90th,
-95th and 99th percentiles of the suboptimality, the mean of the worst 5% of the draws, and the worst draw.
+a minute each; `pack_large_test_set` gathers them) but no training. Reports the 90th, 95th and 99th
+percentiles of the suboptimality, the mean of the worst 5% of the draws, and the worst draw, for the two
+proxies of step 6 at each q.
 Writes `results/exact/large_test/` (not in the repo), `results/large_test_values.npz`, `results/tails.csv`
 and `results/tails.npz`, the loss of every proxy at every draw.
 

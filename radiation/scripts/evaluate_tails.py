@@ -7,16 +7,9 @@ every draw).
 
 Needs every run of experiment 1 (results/training) and results/large_test_values.npz.
 
-Four proxies for each q. Plug-in and learned prototypes are each tuned on the validation draws (as in
-scripts.summarize_training; gamma is tuned too), and they choose different sharpness values. A proxy with a
-lower sharpness blends its prototypes more. To separate the effect of blending from the effect of learning,
-each kind of prototype is also evaluated at the other's sharpness:
-
-  plug-in, tuned                   the plug-in row of the table of experiment 1
-  plug-in, learned's sharpness     the same prototypes, blended as the learned ones are
-  learned, tuned                   the learned row of experiment 1: 10 training seeds
-  learned, plug-in's sharpness     trained at plug-in's sharpness (step size tuned on the validation
-                                   draws, same gamma); one training seed, the tuning run of stage 1
+Two proxies for each q, as in the table of experiment 1 (scripts.summarize_training): plug-in prototypes,
+and learned prototypes with 10 training seeds, each with the sharpness (and, for learned, the step size and
+gamma) chosen on the validation draws.
 
 Columns (suboptimality = loss - optimal value, over the 2,000 draws):
   seeds         training runs behind the row
@@ -25,7 +18,8 @@ Columns (suboptimality = loss - optimal value, over the 2,000 draws):
   worst 5%      mean suboptimality of the 100 worst draws
   worst         the worst draw
   Each statistic is computed for every seed and then averaged over the seeds, as in experiment 1.
-  vs plug-in    loss minus the loss of "plug-in, tuned", paired draw by draw, and its standard error
+  vs plug-in    loss minus the loss of the plug-in proxy with the same centers, paired draw by draw
+                (negative: learned is better), and its standard error across draws
 """
 import csv
 
@@ -34,31 +28,18 @@ import torch
 
 from radproxy.lbfgs import LARGE_TEST_FILE
 from radproxy.objective import LARGE_TEST_SIZE, TEST_SEED, TEST_SIZE, RadiationObjective, draw_lambdas
-from radproxy.summary import (best_on_validation, load_runs, loss_statistics, method_of, other_seeds,
+from radproxy.summary import (best_on_validation, load_runs, loss_statistics, other_seeds,
                               paired_difference, static_plan_losses, tail_statistics, tuning_groups)
 from radproxy.training import losses, make_proxy, run_path
 from scripts.experiment_plugin_vs_learned import STAGE_1, TUNED, stage_2
 
 
 def proxies(stage_1_runs, stage_2_runs):
-    """The rows of the table: (centers, prototypes, sharpness tuned?, the runs behind the row)."""
-    tuned_gamma = TUNED + ("gamma",)
-    chosen = [best_on_validation(group) for group in tuning_groups(stage_1_runs, tuned_gamma).values()]
-    plugin = {r["centers"]: r for r in chosen if r["steps"] == 0}
-    learned = {r["centers"]: r for r in chosen if r["steps"] > 0}
-    rows = []
-    for centers, p in plugin.items():
-        l = learned[centers]
-        rows.append((centers, "plug-in", True, [p]))
-        rows.append((centers, "learned", True, other_seeds(stage_2_runs, l)))
-        if p["sharpness"] != l["sharpness"]:
-            # The same method as the chosen run, with the sharpness of the other kind of prototype.
-            at_other = {kind: [r for r in stage_1_runs if r["run"] == 0 and r["sharpness"] == other["sharpness"]
-                               and method_of(r, TUNED) == method_of(own, TUNED)]
-                        for kind, own, other in [("plug-in", p, l), ("learned", l, p)]}
-            rows.append((centers, "plug-in", False, [best_on_validation(at_other["plug-in"])]))
-            rows.append((centers, "learned", False, [best_on_validation(at_other["learned"])]))
-    return rows
+    """The rows of the table: (centers, prototypes, the runs behind the row). Plug-in comes first."""
+    chosen = [best_on_validation(group) for group in tuning_groups(stage_1_runs, TUNED + ("gamma",)).values()]
+    plugin = [(r["centers"], "plug-in", [r]) for r in chosen if r["steps"] == 0]
+    learned = [(r["centers"], "learned", other_seeds(stage_2_runs, r)) for r in chosen if r["steps"] > 0]
+    return plugin + learned
 
 
 def losses_of_run(obj, run, lam):
@@ -73,11 +54,11 @@ def losses_of_run(obj, run, lam):
     return loss
 
 
-COLUMNS = [("centers", "{:>13s}"), ("prototypes", "{:>9s}"), ("sharpness", "{:>5g}"), ("sharpness_tuned", "{:>5s}"),
+COLUMNS = [("centers", "{:>13s}"), ("prototypes", "{:>9s}"), ("sharpness", "{:>5g}"),
            ("seeds", "{:>5d}"), ("test_loss", "{:>8.2f}"), ("share", "{:>7.1f}"), ("mean_subopt", "{:>6.2f}"),
            ("median_subopt", "{:>6.2f}"), ("p90", "{:>6.1f}"), ("p95", "{:>6.1f}"), ("p99", "{:>6.1f}"),
            ("worst_5_mean", "{:>8.1f}"), ("worst_subopt", "{:>6.1f}"), ("vs_plugin", "{:>10.2f}"), ("vs_plugin_se", "{:>5.2f}")]
-HEADER = ["centers", "prototypes", "sharp", "tuned", "seeds", "loss", "share %", "mean", "median", "90%", "95%", "99%",
+HEADER = ["centers", "prototypes", "sharp", "seeds", "loss", "share %", "mean", "median", "90%", "95%", "99%",
           "worst 5%", "worst", "vs plug-in", "se"]
 
 
@@ -90,20 +71,20 @@ if __name__ == "__main__":
     stage_1_runs = load_runs(STAGE_1)
     stage_2_runs = load_runs(stage_2(stage_1_runs))
 
-    table, per_draw = [], {}
-    for centers, prototypes, tuned, runs in proxies(stage_1_runs, stage_2_runs):
+    table, per_draw, plugin_loss = [], {}, {}
+    for centers, prototypes, runs in proxies(stage_1_runs, stage_2_runs):
         loss = np.array([losses_of_run(obj, run, lam) for run in runs])   # seeds x draws
         stats = [{**loss_statistics(l, h_star, h_static), **tail_statistics(l - h_star),
                   "mean_subopt": (l - h_star).mean()} for l in loss]
         row = dict(centers=centers, prototypes=prototypes, sharpness=runs[0]["sharpness"],
-                   sharpness_tuned="yes" if tuned else "no", gamma=runs[0]["gamma"], step=runs[0]["step"],
+                   gamma=runs[0]["gamma"], step=runs[0]["step"],
                    seeds=len(runs), **{k: np.mean([s[k] for s in stats]) for k in stats[0]})
-        if (prototypes, tuned) == ("plug-in", True):
-            plugin_loss = loss[0]
+        if prototypes == "plug-in":
+            plugin_loss[centers] = loss[0]
         else:
-            row["vs_plugin"], row["vs_plugin_se"] = paired_difference(loss.mean(0), plugin_loss)
+            row["vs_plugin"], row["vs_plugin_se"] = paired_difference(loss.mean(0), plugin_loss[centers])
         table.append(row)
-        per_draw[f"{centers}_{prototypes}_sharp{row['sharpness']:g}"] = loss
+        per_draw[f"{centers}_{prototypes}"] = loss
 
     print(f"{LARGE_TEST_SIZE} draws. Optimal value: mean {h_star.mean():.2f}. Best static plan: mean loss "
           f"{h_static.mean():.2f}; suboptimality 95% {np.percentile(h_static - h_star, 95):.1f}, "
